@@ -4,10 +4,11 @@ import geopandas as gpd
 import numpy as np
 import shapely
 from affine import Affine
-from rasterio.features import shapes
+from rasterio.features import rasterize, shapes
 from scipy.ndimage import find_objects
 from shapely.geometry import shape
 from shapely.ops import polygonize, unary_union
+from skimage.color import deltaE_ciede2000
 from skimage.measure import label
 from skimage.segmentation import watershed
 from .scan_adaptive import motif_maps
@@ -15,7 +16,7 @@ from .scan_adaptive import motif_maps
 
 def print_texture(rgb):
     """Local density of dots and hollow symbols, plus directional colored ink."""
-    motifs = motif_maps(rgb)
+    motifs = motif_maps(rgb, smooth=False)
     chroma = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)[:, :, 1:].astype(np.float32)
     strength = []
     for dx, dy in [(1, 0), (0, 1)]:
@@ -23,60 +24,161 @@ def print_texture(rgb):
         amplitude = np.max(np.minimum(np.abs(gradient), 22), axis=2)
         strength.append(cv2.blur(amplitude, (29, 29)))
     gx, gy = strength
-    return [motifs[:, :, 0], motifs[:, :, 2], np.maximum(0, gy-2*gx), np.maximum(0, gx-2*gy)]
+    return [motifs[:, :, 0].copy(), motifs[:, :, 2].copy(), np.maximum(0, gy-2*gx), np.maximum(0, gx-2*gy)]
 
 
-def texture_evidence(ids, textures, entries):
+def hollow_template(swatch):
+    """Learn a repeated hollow motif, excluding solitary counters in letters."""
+    gray = cv2.cvtColor(swatch, cv2.COLOR_RGB2GRAY)
+    _, _, stats, centers = cv2.connectedComponentsWithStats((gray < 138).astype(np.uint8))
+    samples = []
+    for (_, _, w, h, area), (x, y) in zip(stats[1:], centers[1:]):
+        if not (3 <= w <= 9 and 3 <= h <= 9 and 6 <= area <= .8*w*h):
+            continue
+        x, y = round(x), round(y)
+        if 4 <= x < gray.shape[1]-4 and 4 <= y < gray.shape[0]-4 and gray[y, x] > 145:
+            samples.append(gray[y-4:y+5, x-4:x+5])
+    if len(samples) < 3:
+        return None
+    template = np.median(samples, axis=0).astype(np.uint8)
+    if np.ptp(template) < 70:
+        return None
+    hits = motif_centers(gray, template)
+    if hits.sum() < 3:
+        return None
+    return {'template': template.tolist(), 'density': float(hits.mean())}
+
+
+def motif_centers(gray, template):
+    score = cv2.matchTemplate(gray, template, cv2.TM_CCOEFF_NORMED)
+    peaks = score == cv2.dilate(score, np.ones((5, 5), np.uint8))
+    hits = np.zeros_like(gray, dtype=bool)
+    hits[4:-4, 4:-4] = peaks & (score >= .68)
+    return hits
+
+
+def match_hollow_patterns(rgb, ids, entries, motifs):
+    """Count pattern centers *inside* each face, without borrowing nearby ink."""
+    if min(ids.shape) < 9:
+        return {}
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    sizes = np.bincount(ids.ravel())
+    plain = {}
+    for entry in entries:
+        pattern = entry.get('hollow_pattern')
+        if not pattern:
+            continue
+        hits = motif_centers(gray, np.uint8(pattern['template']))
+        counts = np.bincount(ids[hits], minlength=len(sizes))
+        expected = pattern['density'] * sizes
+        repeated = (counts >= 3) & (counts >= expected * .3)
+        repeated[0] = False
+        key = entry['unit_id']
+        motifs[key] = repeated
+        # Absence is weak evidence. Require ample paper and corroboration
+        # that this particular print is actually detectable on this scan.
+        if repeated.any():
+            plain[key] = (counts == 0) & (expected >= 10)
+    return plain
+
+
+def texture_evidence(ids, textures, entries, *, faces=False):
     """Require a repeated motif that distinguishes similar legend swatches."""
     counts = np.maximum(1, np.bincount(ids.ravel()))
-    measured = np.stack([np.bincount(ids.ravel(), weights=channel.ravel()) / counts for channel in textures], axis=1)
+    measurements = []
+    for k, channel in enumerate(textures):
+        # A small watershed basin needs context. Once faces exist, count
+        # dots directly to prevent a patterned neighbor contaminating them.
+        if not faces and k < 2:
+            channel = cv2.blur(channel, (41, 41))
+        measurements.append(np.bincount(ids.ravel(), weights=channel.ravel()) / counts)
     result = {}
     for entry in entries:
         matches = np.zeros(len(counts), bool)
         for channel, threshold in entry.get('distinctive_texture', []):
-            matches |= measured[:, channel] >= threshold
+            present = measurements[channel] >= threshold
+            if faces and channel < 2:
+                present &= measurements[channel] * counts >= 3
+            matches |= present
         if matches.any():
             result[entry['unit_id']] = matches
     return result
 
 
-def paper_fill(rgb, entries):
+def palette_evidence(rgb, entries):
+    """Bound color comparisons to a 32³ lookup table, even on large sheets."""
+    levels = np.arange(4, 256, 8, dtype=np.uint8)
+    cube = np.stack(np.meshgrid(levels, levels, levels, indexing='ij'), axis=-1)
+    colors = cv2.cvtColor(cube.reshape(32, -1, 3).astype(np.float32)/255, cv2.COLOR_RGB2LAB)
+    best = np.full(colors.shape[:2], np.inf, np.float32)
+    second = best.copy()
+    units = np.zeros(best.shape, np.uint16)
+    for entry in entries:
+        palette = np.float32([[entry['color_rgb'], *entry.get('print_variants', [])]]) / 255
+        refs = cv2.cvtColor(palette, cv2.COLOR_RGB2LAB)[0]
+        distance = np.linalg.norm(colors - refs[0], axis=2)
+        direct = distance <= 6
+        for ref in refs[1:]:
+            distance = np.minimum(distance, np.linalg.norm(colors - ref, axis=2))
+        second = np.minimum(second, np.maximum(best, distance))
+        # Replicated shades help reject ink, but only a direct, unambiguous
+        # legend match may restore a narrow bed lost during filtering.
+        closer = distance < best
+        units[closer] = 0
+        if not entry.get('spectral_parent'):
+            units[closer & direct] = entry['unit_id']
+        best = np.minimum(best, distance)
+    units[second - best < 10] = 0
+    r, g, b = cv2.split(rgb // 8)
+    return best.reshape(32, 32, 32)[r, g, b], units.reshape(32, 32, 32)[r, g, b]
+
+
+def paper_fill(rgb, delta):
     # Median suppresses fine overprint. Closing only at the width of a printed
     # stroke repairs dark lettering without treating an entire dark unit as ink.
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     dark_stroke = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, brush) > 25
     ink = dark_stroke
-    if entries:
-        # A lookup cube makes rejection of off-palette overprint independent
-        # of sheet size. Broad unknown fills are kept for region assessment.
-        levels = np.arange(4, 256, 8, dtype=np.uint8)
-        cube = np.stack(np.meshgrid(levels, levels, levels, indexing='ij'), axis=-1)
-        cube_lab = cv2.cvtColor(cube.reshape(32, -1, 3).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
-        colors = [c for e in entries for c in [e['color_rgb'], *e.get('print_variants', [])]]
-        palette = np.float32([colors]) / 255
-        refs = cv2.cvtColor(palette, cv2.COLOR_RGB2LAB)[0]
-        nearest = np.full(cube_lab.shape[:2], np.inf, np.float32)
-        for ref in refs:
-            nearest = np.minimum(nearest, np.linalg.norm(cube_lab - ref, axis=2))
-        r, g, b = cv2.split(rgb // 8)
-        delta = nearest.reshape(32, 32, 32)[r, g, b]
+    if delta is not None:
         foreign = (delta > 17).astype(np.uint8)
         wide = cv2.morphologyEx(foreign, cv2.MORPH_OPEN, brush)
         ink = ((foreign > wide) | (dark_stroke & (delta > 10)))
-    # Copy real nearby paper into ink strokes. Interpolating across contacts
-    # can manufacture intermediate colors that resemble a third legend unit.
-    ink = cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8))
-    if ink.any() and not ink.all():
-        _, closest = cv2.distanceTransformWithLabels(ink, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-        samples = np.empty((int(closest.max()) + 1, 3), np.uint8)
-        samples[closest[ink == 0]] = rgb[ink == 0]
-        rgb = samples[closest]
-    return cv2.medianBlur(rgb, 5)
+    return cv2.medianBlur(repair_overprint(rgb, ink, known_palette=delta is not None), 5)
 
 
-def contact_basins(rgb, entries):
-    fill = paper_fill(rgb, entries)
+def repair_overprint(rgb, strokes, *, known_palette=False):
+    """Use nearby paper for isolated strokes and local color for dense hatch."""
+    ink = cv2.dilate(strokes.astype(np.uint8), np.ones((3, 3), np.uint8))
+    if not ink.any():
+        return rgb
+    result = rgb.copy()
+    if not ink.all():
+        distance, nearest = cv2.distanceTransformWithLabels(
+            ink, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+        mask = ink != 0
+        result[mask] = rgb[~mask][nearest[mask]-1]
+        # A known palette already protects matching paper from ink removal.
+        # Never replace the swatch-matched paper with an average of hatch ink.
+        if known_palette:
+            return result
+        # A single letter also has a dense center. Protect clusters extending
+        # beyond a glyph, and pixels without any nearby paper sample.
+        dense = cv2.boxFilter(ink, cv2.CV_32F, (13, 13)) >= .62
+        _, groups, stats, _ = cv2.connectedComponentsWithStats(dense.astype(np.uint8))
+        keep = stats[:, cv2.CC_STAT_AREA] >= 1000
+        keep[0] = False
+        dense = keep[groups] | (distance > 9)
+    else:
+        dense = ink != 0
+    if dense.any():
+        smooth = cv2.GaussianBlur(cv2.medianBlur(rgb, 7), (5, 5), 1.1)
+        result[dense] = smooth[dense]
+    return result
+
+
+def contact_basins(rgb, delta):
+    fill = paper_fill(rgb, delta)
     lab = cv2.cvtColor(fill, cv2.COLOR_RGB2LAB)
     elevation = np.zeros(lab.shape[:2], np.float32)
     brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
@@ -204,15 +306,25 @@ def basin_colors(basins, lab):
 
 def color_groups(colors, sizes):
     """Describe recurring fills when the scan has no transcribed legend."""
+    # Prioritize the area *and* residual color error. A small, saturated
+    # formation should get a slot before another shade of a common fill.
     centers = []
-    for index in np.argsort(-sizes):
-        if not sizes[index]:
-            continue
-        if not centers or np.linalg.norm(np.asarray(centers) - colors[index], axis=1).min() > 13:
-            centers.append(colors[index])
-        if len(centers) == 64:
+    error = np.full(len(colors), np.inf, np.float32)
+    separation = 7 + 7 / (1 + sizes / 700)
+    for _ in range(64):
+        scores = sizes * np.minimum(error, 40)**2
+        scores[error <= separation] = 0
+        index = int(np.argmax(scores))
+        if not scores[index]:
             break
-    packed = np.asarray(centers).copy()
+        # Pool consistent print variations, without averaging across a
+        # different nearby color mode.
+        delta = np.linalg.norm(colors - colors[index], axis=1)
+        support = (delta < 5) & (sizes > 0)
+        center = np.average(colors[support], axis=0, weights=sizes[support])
+        centers.append(center)
+        error = np.minimum(error, np.linalg.norm(colors - center, axis=1))
+    packed = np.asarray(centers, dtype=np.float32)
     packed[:, 0] *= 255 / 100
     palette = cv2.cvtColor(packed.round().astype(np.uint8)[None], cv2.COLOR_LAB2RGB)[0]
     return [dict(unit_id=i, unit_key=f'U{i:02}', code_raw=f'U{i:02}', color_rgb=c.tolist(),
@@ -220,17 +332,82 @@ def color_groups(colors, sizes):
             for i, c in enumerate(palette, 1)]
 
 
+def recover_thin_beds(labels, rgb, candidate, valid, lab):
+    """Recover a missing band of distinct legend paper between two other units.
+
+    Check the original pixels, before ink dilation and median filtering. Require
+    two-pixel support, a sustained run and different units on opposite banks.
+    A pen stroke across one uniform unit cannot introduce a new formation.
+    """
+    if valid is not None:
+        candidate[~valid] = 0
+    kernel = np.ones((2, 2), np.uint8)
+    solid = (cv2.erode(candidate, kernel, borderValue=0) == cv2.dilate(candidate, kernel)) & (candidate != 0)
+    supported = cv2.dilate(solid.astype(np.uint8), kernel, anchor=(0, 0)).astype(bool)
+    between = np.zeros(labels.shape, bool)
+    for axis in (0, 1):
+        grid = labels if axis == 0 else labels.T
+        mask = between if axis == 0 else between.T
+        ids = candidate if axis == 0 else candidate.T
+        left, right, center = grid[:-10], grid[10:], ids[5:-5]
+        banks = (left != right) & (left != center) & (right != center)
+        if valid is not None:
+            inside = valid if axis == 0 else valid.T
+            banks &= inside[:-10] & inside[10:]
+        mask[5:-5] |= banks
+    groups = label(np.where(supported & between, candidate, 0), connectivity=1)
+    sizes = np.bincount(groups.ravel())
+    keep = sizes >= 32
+    keep[0] = False
+    for i, box in enumerate(find_objects(groups), 1):
+        if keep[i] and max(s.stop - s.start for s in box) < 16:
+            keep[i] = False
+    # Include the last matching edge pixel of a retained strip at a bend.
+    seeds = np.where(keep[groups], candidate, 0)
+    cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    restore = between & (candidate != 0) & (candidate != labels) & (cv2.dilate(seeds, cross) == candidate)
+    labels[restore] = candidate[restore]
+    if restore.any():
+        # A displaced contact can leave a one-pixel fringe on the wrong side.
+        # Snap only to a supported color already touching this edge.
+        edge = cv2.dilate(restore.astype(np.uint8), cross).astype(bool) & ~restore
+        y, x = np.where(edge & (candidate != 0) & (candidate != labels))
+        padded = np.pad(labels, 1)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            touches = padded[y+1+dy, x+1+dx] == candidate[y, x]
+            restore[y[touches], x[touches]] = True
+        labels[restore] = candidate[restore]
+        lab[restore] = cv2.cvtColor(rgb[restore][None], cv2.COLOR_RGB2LAB)[0]
+    return int(restore.sum())
+
+
 def region_units(rgb, entries, valid=None, textures=None):
-    basins, lab, edge = contact_basins(rgb, entries)
+    return trace_units(rgb, entries, valid, textures)[:3]
+
+
+def trace_units(rgb, entries, valid=None, textures=None):
+    """Return labels and the same ink-cleaned Lab grid for face measurements."""
+    delta, candidate = palette_evidence(rgb, entries) if entries else (None, None)
+    basins, lab, edge = contact_basins(rgb, delta)
+    del delta
     colors, sizes = basin_colors(basins, lab)
     if valid is not None:
         sizes = np.bincount(basins[valid], minlength=len(sizes))
+    inferred = not entries
     entries = entries or color_groups(colors, sizes)
     active = [e for e in entries if not e.get('spectral_parent')]
     palette = np.uint8([[e['color_rgb'] for e in active]])
     reference = cv2.cvtColor(palette, cv2.COLOR_RGB2LAB)[0].astype(np.float32)
     reference[:, 0] *= 100 / 255
     costs = np.linalg.norm(colors[:, None, :] - reference, axis=2)
+    if inferred:
+        # Center OpenCV's unsigned a/b channels before perceptual comparison.
+        # Retain part of the uncompressed chroma distance on saturated paper.
+        offset = np.float32([0, 128, 128])
+        centered = colors - offset
+        for i, ref in enumerate(reference - offset):
+            perceptual = deltaE_ciede2000(centered, ref[None])
+            costs[:, i] = .35 * costs[:, i] + .65 * perceptual
     for i, entry in enumerate(active):
         variants = entry.get('print_variants', [])
         if variants:
@@ -277,11 +454,15 @@ def region_units(rgb, entries, valid=None, textures=None):
     ids = np.asarray([e['unit_id'] for e in active], dtype=np.uint16)
     labels = ids[assignment[basins]]
     labels = absorb_print_specks(refine_contacts(labels, lab, edge, rgb), lab, edge)
+    recovered = 0
+    if candidate is not None and len(active) >= 3:
+        recovered = recover_thin_beds(labels, rgb, candidate, valid, lab)
     if valid is not None:
         labels[~valid] = 0
     report = {'method': 'contact gradient, connected interior markers, watershed, region median and adjacency',
-              'basins': len(sizes) - 1, 'basin_adjacencies': len(pairs)}
-    return labels, entries, report
+              'basins': len(sizes) - 1, 'basin_adjacencies': len(pairs),
+              'thin_bed_pixels_recovered': recovered}
+    return labels, entries, report, lab
 
 
 def adjacency(basins, elevation):
@@ -298,7 +479,7 @@ def adjacency(basins, elevation):
     return np.column_stack((keys // n, keys % n)), resistance
 
 
-def vector_faces(labels, transform, crs, tolerance=1.6):
+def vector_faces(labels, transform, crs, tolerance=1.6, *, return_ids=False):
     """Node contacts once, simplify the shared arcs in scan pixels, then map to CRS."""
     rings = [shape(g).boundary for g, _ in shapes(labels.astype(np.int32), mask=labels != 0, transform=Affine.identity())]
     faces = []
@@ -312,8 +493,20 @@ def vector_faces(labels, transform, crs, tolerance=1.6):
     geometries = np.asarray(faces, dtype=object)
     if not shapely.coverage_is_valid(geometries):
         raise ValueError('Contact tracing produced mismatched shared edges')
-    geometries = shapely.coverage_simplify(geometries, tolerance, simplify_boundary=False)
+    if return_ids:
+        # Measure original cells. A simplified sliver may cover no pixel
+        # centers or borrow samples from the wrong side of a contact.
+        face_ids = rasterize(zip(faces, range(1, len(faces)+1)), out_shape=labels.shape, dtype='int32')
+        if not np.array_equal(np.asarray([0, *unit_ids])[face_ids], labels):
+            raise ValueError('Contact tracing changed raster units or the valid footprint')
+    # Keep narrow contacts fixed while simplifying the rest of the coverage.
+    # Excluding thin faces makes both sides of their shared arcs boundaries.
+    area, length = shapely.area(geometries), shapely.length(geometries)
+    fixed = (2 * area < 3 * length) & (length >= 32)
+    if not fixed.all():
+        geometries[~fixed] = shapely.coverage_simplify(geometries[~fixed], tolerance, simplify_boundary=False)
     def world(x, y):
         return transform * (x, y)
     mapped = shapely.transform(geometries, world, interleaved=False)
-    return gpd.GeoDataFrame({'unit_id': unit_ids}, geometry=mapped, crs=crs)
+    frame = gpd.GeoDataFrame({'unit_id': unit_ids}, geometry=mapped, crs=crs)
+    return (frame, face_ids) if return_ids else frame

@@ -21,7 +21,8 @@ import shapely
 from skimage.color import deltaE_ciede2000
 
 from autogeoref.contact_project import write_project
-from autogeoref.contact_regions import basin_colors, print_texture, region_units, texture_evidence, vector_faces
+from autogeoref.contact_regions import (basin_colors, hollow_template, match_hollow_patterns,
+                                        print_texture, repair_overprint, trace_units, texture_evidence, vector_faces)
 from autogeoref.geo_context import GeoContext, rectify_raster
 from autogeoref.georef_frame import FrameValidationError
 from autogeoref.gis_export import export_gis
@@ -183,12 +184,16 @@ def calibrate_printed_fills(image, entries, readings):
 
 def measure_legend_textures(image, entries, scale):
     signatures = []
+    swatches = []
     for entry in entries:
         entry.pop('distinctive_texture', None)
         entry.pop('texture_peers', None)
+        entry.pop('hollow_pattern', None)
         patch = image.crop(entry['sample_bbox'])
         size = tuple(max(3, round(n*scale)) for n in patch.size)
-        signatures.append([float(c.mean()) for c in print_texture(np.asarray(patch.resize(size, Image.Resampling.LANCZOS)))])
+        swatch = np.asarray(patch.resize(size, Image.Resampling.LANCZOS))
+        signatures.append([float(c.mean()) for c in print_texture(swatch)])
+        swatches.append(swatch)
     lab = np.array([paper_lab(e['color_rgb']) for e in entries])
     for i, entry in enumerate(entries):
         peers = np.flatnonzero((np.arange(len(entries)) != i) & (np.linalg.norm(lab-lab[i], axis=1) < 17))
@@ -202,6 +207,10 @@ def measure_legend_textures(image, entries, scale):
         if limits:
             entry['distinctive_texture'] = limits
             entry['texture_peers'] = [entries[j]['unit_id'] for j in peers]
+            if 1 in dict(limits):
+                pattern = hollow_template(swatches[i])
+                if pattern:
+                    entry['hollow_pattern'] = pattern
 
 
 def prepare_legend(path, image, identity, options, profile_path, root):
@@ -233,20 +242,16 @@ def prepare_legend(path, image, identity, options, profile_path, root):
     return profile, method
 
 
-def measure_faces(geology, rgb, transform):
-    ids = rasterize(zip(geology.geometry, range(1, len(geology)+1)),
-                    out_shape=rgb.shape[:2], transform=transform, dtype='int32')
-    # Median paper color resists labels and hatching. A tiny face can lose
-    # every raster cell after vector simplification, so retain a missing value.
-    medians, counts = basin_colors(ids, cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB))
-    colors = np.full((len(geology), 3), np.nan, np.float32)
+def measure_faces(ids, lab):
+    medians, counts = basin_colors(ids, lab)
+    if not counts[1:].all():
+        raise ValueError('A traced face has no source pixels')
     medians[:, 1:] -= 128
-    colors[:len(medians)-1] = medians[1:]
-    colors[np.flatnonzero(counts[1:] == 0)] = np.nan
-    return colors, ids
+    return medians[1:]
 
 
-def assign_attributes(geology, entries, profile, context, method, face_colors=None, motifs=None):
+def assign_attributes(geology, entries, profile, context, method, face_colors=None, motifs=None,
+                      plain=None):
     by_id = {e['unit_id']: e for e in entries}
     by_key = {e['unit_key']: e for e in entries}
     observations = {}
@@ -324,9 +329,19 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
         best = best_units[i] if best_units is not None else uid
         if distances and distances[best][i] <= 5 and distances[best][i] + 3 < distances[uid][i]:
             uid = best
-        patterned = {k for k, matches in (motifs or {}).items() if i+1 < len(matches) and matches[i+1]
-                     and (best == k or best in by_id[k].get('texture_peers', []))
-                     and k in distances and distances[k][i] <= min(18, distances[best][i]+6)}
+        patterned = set()
+        for k, matches in (motifs or {}).items():
+            if i+1 >= len(matches) or not matches[i+1] or k not in distances:
+                continue
+            peer = best == k or best in by_id[k].get('texture_peers', [])
+            # Stippling can darken bright paper enough to move its nearest
+            # color outside the legend family. Require neutral ink and fill.
+            if not peer and 0 in dict(by_id[k].get('distinctive_texture', [])):
+                ref, color = paper_lab(by_id[k]['color_rgb']), face_colors[i]
+                peer = (ref[0] > 90 and np.linalg.norm(ref[1:]) < 5
+                        and color[0] >= 85 and np.linalg.norm(color[1:]) < 4)
+            if peer and distances[k][i] <= min(18, distances[best][i]+6):
+                patterned.add(k)
         if len(votes) > 1 and len(votes & patterned) == 1:
             votes = votes & patterned
         family = set(families[uid])
@@ -354,6 +369,15 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
                     family.update(k for k, d in distances.items() if d[i] <= min(primary+1.4, 9) and not by_id[k].get('spectral_parent'))
             if status == 'legend_match' and len(family) > 1:
                 status = 'similar_swatches'
+                if len(family) == 2 and plain:
+                    patterned_units = family.intersection(plain)
+                    if len(patterned_units) == 1:
+                        k = next(iter(patterned_units))
+                        other = next(iter(family - {k}))
+                        if (other in families[k] and plain[k][i+1] and distances[other][i] <= 5
+                                and not by_id[other].get('distinctive_texture')):
+                            entry = by_id[other]
+                            status = 'plain_fill'
         candidates = None
         if status in ('conflicting_codes', 'poor_color_match', 'similar_swatches'):
             candidates = ' / '.join(by_id[k].get('code_raw') or by_id[k]['unit_key'] for k in sorted(family))
@@ -431,13 +455,36 @@ def remove_annotation_ink(rgb, profile, context, transform):
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     stroke = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, brush) > 24
-    ink = cv2.dilate((stroke & (mask > 0)).astype(np.uint8), np.ones((3, 3), np.uint8))
-    if not ink.any() or ink.all():
-        return rgb
-    _, nearest = cv2.distanceTransformWithLabels(ink, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-    cleaned = rgb.copy()
-    cleaned[ink != 0] = rgb[ink == 0][nearest[ink != 0]-1]
-    return cleaned
+    return repair_overprint(rgb, stroke & (mask > 0), known_palette=bool(profile.get('entries')))
+
+
+def color_fidelity(frame, rgb, valid, transform, entries):
+    """Compare rendered polygon colors to independent source block medians."""
+    rows, cols = (n // 9 for n in valid.shape)
+    if not rows or not cols:
+        return None
+    # Each complete 9x9 source block contributes one sample at its center.
+    # Measure after polygon simplification, without preview outlines or JPEG.
+    values = rasterize(zip(frame.geometry, frame.unit_id), out_shape=(rows, cols),
+                       transform=transform * Affine.scale(9), dtype='uint16')
+    lookup = np.zeros((65536, 3), np.uint8)
+    used = np.zeros(65536, bool)
+    for entry in entries:
+        lookup[entry['unit_id']] = entry['color_rgb']
+        used[entry['unit_id']] = True
+    inside = valid[:rows*9, :cols*9].reshape(rows, 9, cols, 9).all(axis=(1, 3))
+    sample = inside & used[values]
+    if not sample.any():
+        return None
+    source = cv2.medianBlur(rgb, 9)[4:rows*9:9, 4:cols*9:9]
+    def lab(image):
+        return cv2.cvtColor(image.astype(np.float32)/255, cv2.COLOR_RGB2LAB)
+    error = deltaE_ciede2000(lab(source)[sample], lab(lookup[values])[sample])
+    return {'method': 'CIEDE2000 vs 9x9 median scan RGB. Excludes REVIEW and incomplete blocks. Not geological accuracy.',
+            'samples': int(sample.sum()), 'valid_blocks': int(inside.sum()),
+            'median_delta_e00': float(np.median(error)),
+            'p95_delta_e00': float(np.percentile(error, 95)),
+            'fraction_above_10': float(np.mean(error > 10))}
 
 
 def previews(folder, frame, rgb, transform, entries):
@@ -506,19 +553,25 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         textures = print_texture(paper) if any(e.get('distinctive_texture') for e in profile['entries']) else None
         del image
         print('ردیابی تماس‌ها و تطبیق رنگ داخل ناحیه‌ها', flush=True)
-        labels, entries, segmentation = region_units(paper, profile['entries'], None if valid.all() else valid, textures)
+        labels, entries, segmentation, lab = trace_units(paper, profile['entries'], None if valid.all() else valid, textures)
         for e in entries:
             e['color_hex'] = '#%02x%02x%02x' % tuple(e['color_rgb'])
-        frame = vector_faces(labels, transform, crs)
-        face_colors, face_ids = measure_faces(frame, paper, transform)
-        motifs = texture_evidence(face_ids, textures, entries) if textures is not None else None
-        frame = assign_attributes(frame, entries, profile, context, method, face_colors, motifs)
+        frame, face_ids = vector_faces(labels, transform, crs, return_ids=True)
+        face_colors = measure_faces(face_ids, lab)
+        del lab
+        motifs = texture_evidence(face_ids, textures, entries, faces=True) if textures is not None else {}
+        plain = match_hollow_patterns(rgb, face_ids, entries, motifs)
+        frame = assign_attributes(frame, entries, profile, context, method, face_colors, motifs, plain)
         frame = join_matching_faces(frame)
-        del textures, face_ids
+        del textures, face_ids, labels, paper
         display_entries = entries + profile['review_categories']
         expected_area = int(valid.sum()) * abs(transform.determinant)
+        pending = frame.unit_id.isin([entry['unit_id'] for entry in profile['review_categories']])
+        review_area = float(shapely.area(frame.geometry.array[pending]).sum())
         qa = {'source_sha256': identity['image_sha256'], 'legend_method': method, 'georeference': read_json(folder/'georeference.json').get('validation', 'embedded_geotiff'),
               'work_size': [rgb.shape[1], rgb.shape[0]], 'segmentation': segmentation, 'polygons': len(frame),
+              'review_polygons': int(pending.sum()), 'review_fraction_grid_area': review_area / expected_area,
+              'color_fidelity': color_fidelity(frame, rgb, valid, transform, entries),
               'interior_rings': int(shapely.get_num_interior_rings(frame.geometry.array).sum()), 'unit_status': frame.review_status.value_counts().to_dict(),
               'accuracy_scope': 'Topology checked after GIS readback. Geological accuracy requires independent reference data.'}
         print('ذخیرهٔ شیپ‌فایل و بررسی دوبارهٔ هندسه‌ها', flush=True)
@@ -530,6 +583,11 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
             if (not restored.geometry.is_valid.all() or not shapely.coverage_is_valid(pieces) or not np.isclose(area, expected_area, rtol=1e-8, atol=0)
                     or int(shapely.get_num_interior_rings(pieces).sum()) != qa['interior_rings'] or not np.array_equal(restored.unit_id, frame.unit_id)):
                 raise ValueError('بررسی سطح پوشش یا حفره‌های خروجی ناموفق بود: ' + key)
+            # Area and ring counts alone cannot detect a displaced hole.
+            footprint = rasterize(restored.geometry, out_shape=valid.shape, transform=transform, dtype='uint8')
+            if not np.array_equal(footprint, valid):
+                raise ValueError('محدودهٔ خروجی با پیکسل‌های معتبر نقشه یکسان نیست: ' + key)
+            qa[key + '_footprint_matches_grid'] = True
             qa[key + '_coverage_valid'] = True
         write_json(folder / 'quality.json', qa)
         profile['entries'] = entries

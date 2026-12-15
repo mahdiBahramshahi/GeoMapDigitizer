@@ -27,6 +27,10 @@ function showImage(url) {
 }
 function setTip(text) { el('tip').textContent = text; }
 function setError(text) { el('msg').textContent = text; }
+function visibleFace(face) {
+  const unit = review.units.get(face.unit);
+  return view === 'pending' ? unit.pending : unit.visible;
+}
 
 function redraw() {
   const img = el('scan'), canvas = el('marks');
@@ -64,16 +68,21 @@ function redraw() {
   ctx.strokeStyle = view === 'contacts' ? '#a20a69' : '#3d3730';
   for (const face of review.faces) {
     const unit = review.units.get(face.unit);
-    if (!unit.visible) continue;
+    if (!visibleFace(face)) continue;
     if (view === 'formations') {
       ctx.fillStyle = unit.color;
+      ctx.fill(face.path, 'evenodd');
+    } else if (view === 'pending') {
+      ctx.fillStyle = 'rgba(255, 180, 0, .35)';
+      ctx.strokeStyle = '#9b2046';
       ctx.fill(face.path, 'evenodd');
     }
     ctx.stroke(face.path);
   }
 }
 function loadGeometry(data) {
-  const units = new Map(data.units.map(unit => [unit.id, {...unit, visible: true}]));
+  const units = new Map(data.units.map(unit => [unit.id, {...unit, visible: true,
+    pending: unit.code === 'REVIEW' && unit.name === 'نیازمند بازبینی'}]));
   const faces = data.faces.map(({unit, status, candidates, rings}) => {
     const path = new Path2D();
     for (const ring of rings) {
@@ -108,7 +117,8 @@ function showResult(mode) {
   el('scan').classList.toggle('paper', Boolean(review && mode === 'formations'));
   for (const b of el('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   const tips = {contacts: 'خط بنفش، مرز پلیگون روی اسکن است.', formations: 'روی یک پلیگون بزنید تا مشخصات آن را ببینید.', source: 'اسکن زمین‌مرجع همین اجرا'};
-  setTip(tips[mode]);
+  el('layers').hidden = !review || mode === 'pending' || mode === 'source';
+  setTip(mode === 'pending' ? 'روی ناحیه‌های مشخص‌شده بزنید تا علت و کدهای پیشنهادی را ببینید.' : tips[mode]);
   redraw();
 }
 function editMode(mode = '') {
@@ -143,13 +153,14 @@ el('sheet').onclick = event => {
     if (!review || view === 'source') return;
     const ctx = el('marks').getContext('2d');
     ctx.save(); ctx.resetTransform();
-    const face = review.faces.find(f => review.units.get(f.unit).visible && ctx.isPointInPath(f.path, x * review.width, y * review.height, 'evenodd'));
+    const face = review.faces.find(f => visibleFace(f) && ctx.isPointInPath(f.path, x * review.width, y * review.height, 'evenodd'));
     ctx.restore();
     if (!face) return setTip('در این نقطه پلیگون فعالی دیده نمی‌شود.');
     const u = review.units.get(face.unit);
     const parts = [u.code, u.name];
     const reasons = {similar_swatches: 'رنگ چند واحد نزدیک است', poor_color_match: 'رنگ داخل پلیگون با راهنما تطابق کافی ندارد',
-      conflicting_codes: 'در پلیگون چند کد متفاوت خوانده شده است', source_code: 'کد چاپی روی شیت', source_pattern: 'الگوی چاپی راهنما'};
+      conflicting_codes: 'در پلیگون چند کد متفاوت خوانده شده است', source_code: 'کد چاپی روی شیت', source_pattern: 'الگوی چاپی راهنما',
+      plain_fill: 'رنگ سازگار با نمونهٔ ساده و بدون نقش تکراری', mixed_evidence: 'ترکیب چند نوع شاهد'};
     if (reasons[face.status]) parts.push(reasons[face.status]);
     if (face.candidates) parts.push('کدهای پیشنهادی ' + face.candidates);
     setTip(parts.filter(Boolean).join(' · '));
@@ -189,7 +200,7 @@ function resetResult() {
   clearTimeout(pollTimer);
   review = null; jobId = ''; revision++;
   el('stats').textContent = el('log').textContent = '';
-  el('modes').hidden = el('results').hidden = el('layers').hidden = true;
+  el('modes').hidden = el('results').hidden = el('layers').hidden = el('pending').hidden = true;
   el('progress').hidden = true; el('start').disabled = false;
   setError('');
 }
@@ -253,9 +264,13 @@ async function poll(id) {
     if (geometry) loadGeometry(geometry);
     el('stats').textContent = `${number(quality.polygons)} پلیگون · ${number(quality.interior_rings)} حلقهٔ داخلی`;
     if (geometry) {
-      const reviewUnits = new Set(geometry.units.filter(u => u.code === 'REVIEW' && u.name === 'نیازمند بازبینی').map(u => u.id));
-      const pending = geometry.faces.filter(f => reviewUnits.has(f.unit)).length;
+      const pending = review.faces.filter(f => review.units.get(f.unit).pending).length;
+      el('pending').hidden = !pending;
       if (pending) el('stats').textContent += ` · ${number(pending)} پلیگون نیازمند بازبینی`;
+      if (pending && Number.isFinite(quality.review_fraction_grid_area)) {
+        const share = quality.review_fraction_grid_area.toLocaleString('fa', {style: 'percent', maximumSignificantDigits: 3});
+        el('stats').textContent += ` (${share} از سطح تصویر)`;
+      }
     }
     if (quality.legend_method === 'unnamed_color_groups') el('status').textContent = 'خروجی با شناسه‌های رنگی موقت ذخیره شد.';
     el('modes').hidden = false; el('start').disabled = false; showResult('contacts');

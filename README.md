@@ -2,7 +2,7 @@
 
 Georeference scanned geological maps, classify units from map legends, and export reviewable polygons to GeoPackage, Shapefile, and QGIS.
 
-**Experimental · Python 3.11+ · Persian web interface**
+**v0.2.0 · Experimental · Python 3.11+ · Persian web interface**
 [راهنمای فارسی](docs/WEB_GUIDE_FA.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 ## Run locally
@@ -22,6 +22,10 @@ Open [the digitization workspace](http://127.0.0.1:8772/v2). The local workflow 
 2. Select a color sample and enter a code for each geological unit, or provide a legend profile for the exact scan. Without a legend, colors receive temporary identifiers.
 3. Inspect the polygons against the scan. Check ambiguous areas marked `REVIEW` and compare the units with the printed legend before using the data.
 4. Extract the full ZIP before opening the QGIS project. Keep the Shapefile sidecar files together.
+
+## Reviewing results
+
+Use the pending view to isolate uncertain polygons. In `quality.json`, `review_fraction_grid_area` measures how much of the valid grid needs review. The `color_fidelity` section compares polygon colors with the scan. Neither metric measures geological accuracy.
 
 ## Command line
 

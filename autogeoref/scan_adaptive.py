@@ -79,7 +79,7 @@ def glyph_background(image,bbox):
  return dict(rgb=color,source_pixel=[l+(x0+x1)/2,t+(y0+y1)/2],method='base glyph negative-space background')
 
 
-def motif_maps(rgb,textmask=None):
+def motif_maps(rgb,textmask=None, *, smooth=True):
  ink=((rgb.max(2)<150)&(rgb.max(2).astype(int)-rgb.min(2)<85)).astype('uint8')
  if textmask is not None:ink[textmask>0]=0
  n,labels,stats,cent=cv2.connectedComponentsWithStats(ink,8);maps=np.zeros((*ink.shape,3),'float32')
@@ -91,6 +91,7 @@ def motif_maps(rgb,textmask=None):
   hollow=medium and area/(w*h)<.7
   for k,flag in enumerate([small,medium,hollow]):
    if flag:maps[round(cy),round(cx),k]=1
+ if not smooth:return maps
  return np.stack([cv2.blur(maps[...,k],(41,41)) for k in range(3)],axis=2)
 
 
