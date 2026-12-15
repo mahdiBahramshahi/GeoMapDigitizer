@@ -1,0 +1,242 @@
+{
+  "schema": "geocontext-1",
+  "image_path": "data/maps/ASMARI.jpg",
+  "image_size": [
+    3988,
+    4428
+  ],
+  "image_sha256": "3a9d19cdd8d20f501edeab43aa9b8ac7b28ee00edaf554c345c9b850e2b79b6a",
+  "corners": {
+    "TL": [
+      118.94861861621075,
+      175.53805728907267
+    ],
+    "TR": [
+      2909.6418025163293,
+      175.80864223774336
+    ],
+    "BR": [
+      2919.7975075022414,
+      3446.030230101268
+    ],
+    "BL": [
+      114.76543485642992,
+      3450.1065339408674
+    ]
+  },
+  "bounds": {
+    "kind": "deg",
+    "west": 49.5,
+    "east": 50.0,
+    "north": 32.0,
+    "south": 31.5,
+    "pairs": {
+      "TL": [
+        49.5,
+        32.0
+      ],
+      "TR": [
+        50.0,
+        32.0
+      ],
+      "BR": [
+        50.0,
+        31.5
+      ],
+      "BL": [
+        49.5,
+        31.5
+      ]
+    }
+  },
+  "crs": "EPSG:4326",
+  "matrix": [
+    [
+      0.00015552368927096576,
+      7.795913439932842e-05,
+      49.47858208425328
+    ],
+    [
+      -1.5142050572655823e-05,
+      -0.00010326086200976702,
+      32.02702198012823
+    ],
+    [
+      -4.7365421723966036e-07,
+      1.5703132324003888e-06,
+      1.0
+    ]
+  ],
+  "validation": "four_corner_coordinate_consistency",
+  "coordinate_evidence": {
+    "labels": {
+      "TL": {
+        "raw": {
+          "label_1": "49°30′",
+          "label_2": "32°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          118.94861861621075,
+          175.53805728907267
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 49.5,
+            "text": "4930!",
+            "bbox": [
+              83.66666666666669,
+              127.66666666666669,
+              158.0,
+              159.33333333333331
+            ],
+            "ocr_score": 83.881668,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 32.0,
+            "text": "3200'",
+            "bbox": [
+              29.666666666666686,
+              158.0,
+              102.66666666666669,
+              189.0
+            ],
+            "ocr_score": 90.324791,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      },
+      "TR": {
+        "raw": {
+          "label_1": "50°00′",
+          "label_2": "32°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          2909.6418025163293,
+          175.80864223774336
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 50.0,
+            "text": "5000!",
+            "bbox": [
+              2875.6666666666665,
+              137.0,
+              2948.6666666666665,
+              159.33333333333331
+            ],
+            "ocr_score": 47.511829,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 32.0,
+            "text": "3200!",
+            "bbox": [
+              2928.6666666666665,
+              159.66666666666669,
+              3002.0,
+              188.66666666666669
+            ],
+            "ocr_score": 0.0,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      },
+      "BR": {
+        "raw": {
+          "label_1": "50°00′",
+          "label_2": "31°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          2919.7975075022414,
+          3446.030230101268
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 50.0,
+            "text": "5000'",
+            "bbox": [
+              2886.5,
+              3463.5,
+              2960.0,
+              3485.5
+            ],
+            "ocr_score": 85.341835,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 31.5,
+            "text": "31°30!",
+            "bbox": [
+              2919.5,
+              3437.0,
+              3013.5,
+              3465.0
+            ],
+            "ocr_score": 50.817894,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      },
+      "BL": {
+        "raw": {
+          "label_1": "49°30′",
+          "label_2": "31°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          114.76543485642992,
+          3450.1065339408674
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 49.5,
+            "text": "49°30!",
+            "bbox": [
+              81.66666666666669,
+              3463.6666666666665,
+              155.66666666666669,
+              3491.6666666666665
+            ],
+            "ocr_score": 93.122108,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 31.5,
+            "text": "31°30\"",
+            "bbox": [
+              28.0,
+              3432.0,
+              101.33333333333331,
+              3460.3333333333335
+            ],
+            "ocr_score": 22.286449,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      }
+    },
+    "proof_source": "outputs/ASMARI/run_digital_v1/local_coordinate_recovery_v2/evidence.json"
+  },
+  "method": "projective_four_corners",
+  "pixel_convention": "corner indices + 0.5 = pixel centers"
+}

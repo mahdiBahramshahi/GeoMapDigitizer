@@ -1,0 +1,740 @@
+{
+  "schema": "single-map-profile-1",
+  "source": {
+    "image_path": "data/maps/ASMARI.jpg",
+    "image_sha256": "3a9d19cdd8d20f501edeab43aa9b8ac7b28ee00edaf554c345c9b850e2b79b6a"
+  },
+  "map_name": "KUH-E ASMARI",
+  "map_name_fa": "کوه آسماری",
+  "source_year": 1966,
+  "source_legend_bbox": [
+    3260,
+    2040,
+    3970,
+    2830
+  ],
+  "layout_reference": "data/reference/layout/ILIYA NAGHIPOUR.jpg",
+  "review_status": "pending_user_acceptance",
+  "entries": [
+    {
+      "unit_id": 1,
+      "unit_key": "alluvium",
+      "legend_id": "asmari_alluvium",
+      "geometry_type": "Polygon",
+      "code_raw": null,
+      "code_latex": null,
+      "description_en": "Alluvium and Recent Deposits",
+      "description_fa": "آبرفت و رسوبات جدید",
+      "group_en": "Quaternary",
+      "group_fa": null,
+      "sample_bbox": [
+        3507,
+        2142,
+        3586,
+        2178
+      ],
+      "row_bbox": [
+        3260,
+        2134,
+        3970,
+        2193
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": null,
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 2,
+      "unit_key": "tukak",
+      "legend_id": "asmari_tukak",
+      "geometry_type": "Polygon",
+      "code_raw": null,
+      "code_latex": null,
+      "description_en": "Sub - Recent \"Tukak\" Conglomerates",
+      "description_fa": "کنگلومرای توکاک",
+      "group_en": "Pleistocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3507,
+        2195,
+        3586,
+        2233
+      ],
+      "row_bbox": [
+        3260,
+        2187,
+        3970,
+        2248
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "~",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 3,
+      "unit_key": "bakhtyari",
+      "legend_id": "asmari_bakhtyari",
+      "geometry_type": "Polygon",
+      "code_raw": "Bk",
+      "code_latex": "Bk",
+      "description_en": "Bakhtyari Formation",
+      "description_fa": "سازند بختیاری",
+      "group_en": "U. Pliocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3507,
+        2247,
+        3586,
+        2285
+      ],
+      "row_bbox": [
+        3260,
+        2239,
+        3970,
+        2300
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "...",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 4,
+      "unit_key": "lahbari",
+      "legend_id": "asmari_lahbari",
+      "geometry_type": "Polygon",
+      "code_raw": "Lbm",
+      "code_latex": "Lbm",
+      "description_en": "Lahbari Member",
+      "description_fa": "بخش لهبری",
+      "group_en": "Pliocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3549,
+        2301,
+        3585,
+        2317
+      ],
+      "row_bbox": [
+        3260,
+        2293,
+        3970,
+        2332
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": null,
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 5,
+      "unit_key": "agha_jari",
+      "legend_id": "asmari_agha_jari",
+      "geometry_type": "Polygon",
+      "code_raw": "Aj",
+      "code_latex": "Aj",
+      "description_en": "Agha Jari Formation",
+      "description_fa": "سازند آغاجاری",
+      "group_en": "Pliocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3508,
+        2301,
+        3543,
+        2336
+      ],
+      "row_bbox": [
+        3260,
+        2293,
+        3970,
+        2351
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "..",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 6,
+      "unit_key": "mishan",
+      "legend_id": "asmari_mishan",
+      "geometry_type": "Polygon",
+      "code_raw": "Mn",
+      "code_latex": "Mn",
+      "description_en": "Mishan Formation",
+      "description_fa": "سازند میشان",
+      "group_en": "Miocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3508,
+        2354,
+        3585,
+        2391
+      ],
+      "row_bbox": [
+        3260,
+        2346,
+        3970,
+        2406
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "---",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 7,
+      "unit_key": "gachsaran",
+      "legend_id": "asmari_gachsaran",
+      "geometry_type": "Polygon",
+      "code_raw": "Gs",
+      "code_latex": "Gs",
+      "description_en": "Gachsaran Formation",
+      "description_fa": "سازند گچساران",
+      "group_en": "Miocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3508,
+        2408,
+        3585,
+        2445
+      ],
+      "row_bbox": [
+        3260,
+        2400,
+        3970,
+        2460
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "/",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 8,
+      "unit_key": "asmari",
+      "legend_id": "asmari_asmari",
+      "geometry_type": "Polygon",
+      "code_raw": "As",
+      "code_latex": "As",
+      "description_en": "Asmari Formation",
+      "description_fa": "سازند آسماری",
+      "group_en": "Oligocene - Eocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3549,
+        2461,
+        3586,
+        2497
+      ],
+      "row_bbox": [
+        3260,
+        2453,
+        3970,
+        2512
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "+",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 9,
+      "unit_key": "asmari_jahrum",
+      "legend_id": "asmari_asmari_jahrum",
+      "geometry_type": "Polygon",
+      "code_raw": "As-Ja",
+      "code_latex": "As-Ja",
+      "description_en": "Asmari - Jahrum Formations in N.E.",
+      "description_fa": "سازندهای آسماری و جهرم",
+      "group_en": "Oligocene - Eocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3508,
+        2461,
+        3544,
+        2538
+      ],
+      "row_bbox": [
+        3260,
+        2453,
+        3970,
+        2553
+      ],
+      "spectral_parent": "asmari",
+      "cartographic_hatch": "//",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 10,
+      "unit_key": "pabdeh",
+      "legend_id": "asmari_pabdeh",
+      "geometry_type": "Polygon",
+      "code_raw": "Pd",
+      "code_latex": "Pd",
+      "description_en": "Pabdeh Formation",
+      "description_fa": "سازند پابده",
+      "group_en": "Oligocene - Eocene",
+      "group_fa": null,
+      "sample_bbox": [
+        3508,
+        2555,
+        3586,
+        2591
+      ],
+      "row_bbox": [
+        3260,
+        2547,
+        3970,
+        2606
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "--",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 11,
+      "unit_key": "gurpi",
+      "legend_id": "asmari_gurpi",
+      "geometry_type": "Polygon",
+      "code_raw": "Gu",
+      "code_latex": "Gu",
+      "description_en": "Gurpi Formation",
+      "description_fa": "سازند گورپی",
+      "group_en": "U. Cretaceous",
+      "group_fa": null,
+      "sample_bbox": [
+        3508,
+        2609,
+        3586,
+        2645
+      ],
+      "row_bbox": [
+        3260,
+        2601,
+        3970,
+        2660
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "--",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance"
+    },
+    {
+      "unit_id": 12,
+      "unit_key": "ilam_sarvak",
+      "legend_id": "asmari_ilam_sarvak",
+      "geometry_type": "Polygon",
+      "code_raw": "Il-Sv",
+      "code_latex": "Il-Sv",
+      "description_en": "Ilam - Sarvak Formations",
+      "description_fa": "سازندهای ایلام و سروک",
+      "group_en": "U. Cretaceous",
+      "group_fa": null,
+      "sample_bbox": [
+        3550,
+        2662,
+        3586,
+        2696
+      ],
+      "row_bbox": [
+        3260,
+        2654,
+        3970,
+        2711
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": null,
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance",
+      "stratigraphic_group": "Bangestan Gp."
+    },
+    {
+      "unit_id": 13,
+      "unit_key": "kazhdumi",
+      "legend_id": "asmari_kazhdumi",
+      "geometry_type": "Polygon",
+      "code_raw": "Kz",
+      "code_latex": "Kz",
+      "description_en": "Kazhdumi Formation",
+      "description_fa": "سازند کژدمی",
+      "group_en": "U. Cretaceous",
+      "group_fa": null,
+      "sample_bbox": [
+        3550,
+        2716,
+        3586,
+        2746
+      ],
+      "row_bbox": [
+        3260,
+        2708,
+        3970,
+        2761
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "---",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance",
+      "stratigraphic_group": "Bangestan Gp."
+    },
+    {
+      "unit_id": 14,
+      "unit_key": "dariyan_fahliyan",
+      "legend_id": "asmari_dariyan_fahliyan",
+      "geometry_type": "Polygon",
+      "code_raw": "Dr-F-",
+      "code_latex": "Dr-F-",
+      "description_en": "Dariyan - Fahliyan Formations",
+      "description_fa": "سازندهای داریان و فهلیان",
+      "group_en": "L. Cretaceous",
+      "group_fa": null,
+      "sample_bbox": [
+        3509,
+        2765,
+        3586,
+        2802
+      ],
+      "row_bbox": [
+        3260,
+        2757,
+        3970,
+        2817
+      ],
+      "spectral_parent": null,
+      "cartographic_hatch": "/",
+      "translation_provenance": "Persian formation-name translation; English-only source",
+      "transcription_provenance": "Visually checked source legend for this one-map pilot; pending user acceptance",
+      "map_code_aliases": [
+        "Dr-Fa",
+        "Dr-F-"
+      ]
+    }
+  ],
+  "structure_guides": [
+    {
+      "feature_type": "fault",
+      "name_en": "Par Siah Fault",
+      "name_fa": "گسل پارسیاه",
+      "geometry_source": "automatic red-ink tracing near visually read source name",
+      "source_points": [
+        [
+          716,
+          390
+        ],
+        [
+          825,
+          508
+        ],
+        [
+          910,
+          570
+        ],
+        [
+          1025,
+          639
+        ],
+        [
+          1138,
+          681
+        ],
+        [
+          1250,
+          700
+        ]
+      ]
+    },
+    {
+      "feature_type": "anticline",
+      "name_en": "Asmari Anticline",
+      "name_fa": "تاقدیس آسماری",
+      "geometry_source": "automatic red-ink tracing near visually read source name",
+      "source_points": [
+        [
+          210,
+          1390
+        ],
+        [
+          480,
+          1590
+        ],
+        [
+          680,
+          1790
+        ],
+        [
+          870,
+          1980
+        ],
+        [
+          1060,
+          2150
+        ],
+        [
+          1280,
+          2400
+        ]
+      ]
+    }
+  ],
+  "notice": "One-map pilot, not a generalization claim. Class labels come from the actual source legend. Display hatches are cartographic styling; source swatches are preserved separately.",
+  "groups": [
+    {
+      "code": "Bgp",
+      "name_en": "Bangestan Gp.",
+      "name_fa": "گروه بنگستان",
+      "members": [
+        "ilam_sarvak",
+        "kazhdumi"
+      ]
+    }
+  ],
+  "map_code_controls": [
+    {
+      "unit_key": "asmari_jahrum",
+      "text": "As-Ja",
+      "source_bbox": [
+        2647,
+        497,
+        2690,
+        514
+      ],
+      "method": "visual source-code transcription"
+    },
+    {
+      "unit_key": "asmari_jahrum",
+      "text": "As-Ja",
+      "source_bbox": [
+        2847,
+        815,
+        2898,
+        831
+      ],
+      "method": "visual source-code transcription"
+    }
+  ],
+  "visual_checkpoints": [
+    {
+      "expected_code": "Bk",
+      "source_pixel": [
+        333,
+        313
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Lbm",
+      "source_pixel": [
+        753,
+        358
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Aj",
+      "source_pixel": [
+        953,
+        992
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Gs",
+      "source_pixel": [
+        458,
+        958
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Mn",
+      "source_pixel": [
+        660,
+        928
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "alluvium",
+      "source_pixel": [
+        1680,
+        770
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Dr-F-",
+      "source_pixel": [
+        2070,
+        570
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "alluvium",
+      "source_pixel": [
+        2500,
+        1050
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Il-Sv",
+      "source_pixel": [
+        2285,
+        490
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "As-Ja",
+      "source_pixel": [
+        2675,
+        535
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "alluvium",
+      "source_pixel": [
+        2830,
+        635
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth",
+      "reference_review": "Close-up source inspection: the point is in the white alluvial channel beside Pd, not in Pd."
+    },
+    {
+      "expected_code": "Lbm",
+      "source_pixel": [
+        1200,
+        1050
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Gs",
+      "source_pixel": [
+        500,
+        2650
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "As",
+      "source_pixel": [
+        1000,
+        2220
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Gs",
+      "source_pixel": [
+        1050,
+        2050
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Bk",
+      "source_pixel": [
+        1750,
+        2670
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Bk",
+      "source_pixel": [
+        1810,
+        2880
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Bk",
+      "source_pixel": [
+        2540,
+        2970
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Aj",
+      "source_pixel": [
+        1545,
+        2895
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth",
+      "reference_review": "Close-up source inspection: the point falls immediately east of the Mn/Aj contact, inside Aj."
+    },
+    {
+      "expected_code": "alluvium",
+      "source_pixel": [
+        2170,
+        1730
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "alluvium",
+      "source_pixel": [
+        2180,
+        1230
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "alluvium",
+      "source_pixel": [
+        2140,
+        3150
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Kz",
+      "source_pixel": [
+        2150,
+        735
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "tukak",
+      "source_pixel": [
+        1594,
+        814
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    },
+    {
+      "expected_code": "Gu",
+      "source_pixel": [
+        2220,
+        365
+      ],
+      "reference_method": "assistant visual reading of the original source; not training anchors; not expert-certified ground truth"
+    }
+  ],
+  "point_symbols": [
+    {
+      "legend_id": "asmari_sulphur_spring",
+      "feature_type": "sulphur_spring",
+      "geometry_type": "Point",
+      "code_raw": "SS",
+      "description_en": "Sulphur Spring",
+      "description_fa": "چشمهٔ گوگردی",
+      "sample_bbox": [
+        3700,
+        1680,
+        3770,
+        1720
+      ]
+    }
+  ]
+}

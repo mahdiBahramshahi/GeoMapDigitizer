@@ -1,0 +1,513 @@
+{
+  "source_image_sha256": "79f54d1a6c7abd5b5f8679005fe34445a9431ef7f41c6b4feb59dfefcc8991cf",
+  "reference_method": "Assistant source-label interpretation at convenience development points across the scan. Positions audited from the source. These scores were used iteratively during algorithm development; they are not independent expert or map-wide statistical accuracy. This reference file is never read by the production classifier.",
+  "points": [
+    {
+      "point_id": 1,
+      "source_pixel": [
+        2045,
+        320
+      ],
+      "expected_code": "Qscs",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 2,
+      "source_pixel": [
+        1900,
+        510
+      ],
+      "expected_code": "Qsc2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 3,
+      "source_pixel": [
+        1795,
+        310
+      ],
+      "expected_code": "Qsc1",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 4,
+      "source_pixel": [
+        2220,
+        230
+      ],
+      "expected_code": "Qsc1",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 5,
+      "source_pixel": [
+        2630,
+        450
+      ],
+      "expected_code": "Qsc2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 6,
+      "source_pixel": [
+        2510,
+        600
+      ],
+      "expected_code": "Ksv",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 7,
+      "source_pixel": [
+        2580,
+        735
+      ],
+      "expected_code": "Kil",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 8,
+      "source_pixel": [
+        2260,
+        705
+      ],
+      "expected_code": "Kt",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 9,
+      "source_pixel": [
+        2460,
+        824
+      ],
+      "expected_code": "Ktm",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 10,
+      "source_pixel": [
+        2370,
+        665
+      ],
+      "expected_code": "Qgs",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 11,
+      "source_pixel": [
+        1765,
+        855
+      ],
+      "expected_code": "Qscg",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 12,
+      "source_pixel": [
+        1920,
+        985
+      ],
+      "expected_code": "Qcm",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 13,
+      "source_pixel": [
+        1850,
+        1047
+      ],
+      "expected_code": "PEsa",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 14,
+      "source_pixel": [
+        2045,
+        1045
+      ],
+      "expected_code": "Psa-q",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 15,
+      "source_pixel": [
+        1980,
+        1145
+      ],
+      "expected_code": "Eja",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 16,
+      "source_pixel": [
+        2180,
+        1280
+      ],
+      "expected_code": "Pp",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 17,
+      "source_pixel": [
+        2065,
+        1310
+      ],
+      "expected_code": "Qc",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 18,
+      "source_pixel": [
+        1940,
+        1310
+      ],
+      "expected_code": "Qg",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 19,
+      "source_pixel": [
+        1883,
+        1240
+      ],
+      "expected_code": "Qb1",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 20,
+      "source_pixel": [
+        1965,
+        1235
+      ],
+      "expected_code": "OlMr",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 21,
+      "source_pixel": [
+        2820,
+        1280
+      ],
+      "expected_code": "Qgsc",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 22,
+      "source_pixel": [
+        3650,
+        1140
+      ],
+      "expected_code": "Qsc2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 23,
+      "source_pixel": [
+        3520,
+        980
+      ],
+      "expected_code": "Qsc2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 24,
+      "source_pixel": [
+        3820,
+        1340
+      ],
+      "expected_code": "Qsc2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 25,
+      "source_pixel": [
+        3710,
+        275
+      ],
+      "expected_code": "Qsc2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 26,
+      "source_pixel": [
+        3010,
+        365
+      ],
+      "expected_code": "Qsc1",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 27,
+      "source_pixel": [
+        3540,
+        525
+      ],
+      "expected_code": "Kdr",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 28,
+      "source_pixel": [
+        3680,
+        550
+      ],
+      "expected_code": "Kkz",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 29,
+      "source_pixel": [
+        3910,
+        545
+      ],
+      "expected_code": "Qg",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 30,
+      "source_pixel": [
+        3845,
+        610
+      ],
+      "expected_code": "Qc",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 31,
+      "source_pixel": [
+        3220,
+        615
+      ],
+      "expected_code": "Qscs",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 32,
+      "source_pixel": [
+        3500,
+        312
+      ],
+      "expected_code": "Qap",
+      "review_status": "excluded_source_ambiguous",
+      "source_review_note": "Printed label/initial point lies on or outside a narrow contact; excluded before scoring."
+    },
+    {
+      "point_id": 33,
+      "source_pixel": [
+        3910,
+        1175
+      ],
+      "expected_code": "Qap",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 34,
+      "source_pixel": [
+        3270,
+        1410
+      ],
+      "expected_code": "Qsc1",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 35,
+      "source_pixel": [
+        1900,
+        2310
+      ],
+      "expected_code": "Qscg",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 36,
+      "source_pixel": [
+        1950,
+        2380
+      ],
+      "expected_code": "Qgsc",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 37,
+      "source_pixel": [
+        1990,
+        2195
+      ],
+      "expected_code": "Qscs",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 38,
+      "source_pixel": [
+        2030,
+        1955
+      ],
+      "expected_code": "Qcl",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 39,
+      "source_pixel": [
+        2020,
+        1735
+      ],
+      "expected_code": "Qcb",
+      "review_status": "source_checked",
+      "source_review_note": "Position corrected from source-only crop inspection before model scoring; initial position crossed a contact."
+    },
+    {
+      "point_id": 40,
+      "source_pixel": [
+        1850,
+        1730
+      ],
+      "expected_code": "Qb1",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 41,
+      "source_pixel": [
+        2350,
+        2030
+      ],
+      "expected_code": "Qb2",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 42,
+      "source_pixel": [
+        2310,
+        1925
+      ],
+      "expected_code": "Mpla",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 43,
+      "source_pixel": [
+        2490,
+        1988
+      ],
+      "expected_code": "OlMr",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 44,
+      "source_pixel": [
+        1770,
+        1960
+      ],
+      "expected_code": "OlMas",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 45,
+      "source_pixel": [
+        2470,
+        2210
+      ],
+      "expected_code": "Eja",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 46,
+      "source_pixel": [
+        2098,
+        1640
+      ],
+      "expected_code": "PEsa",
+      "review_status": "calibration_reference_only",
+      "source_review_note": "A single clear printed code used by automatic calibration; not an independent scored point."
+    },
+    {
+      "point_id": 47,
+      "source_pixel": [
+        2700,
+        1945
+      ],
+      "expected_code": "Psa-q",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 48,
+      "source_pixel": [
+        2535,
+        1670
+      ],
+      "expected_code": "Pp",
+      "review_status": "excluded_source_ambiguous",
+      "source_review_note": "Printed label/initial point lies on or outside a narrow contact; excluded before scoring."
+    },
+    {
+      "point_id": 49,
+      "source_pixel": [
+        2100,
+        1860
+      ],
+      "expected_code": "Qc",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 50,
+      "source_pixel": [
+        1970,
+        1630
+      ],
+      "expected_code": "Qgs",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 51,
+      "source_pixel": [
+        2440,
+        1550
+      ],
+      "expected_code": "Qap",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 52,
+      "source_pixel": [
+        2070,
+        1890
+      ],
+      "expected_code": "Qcm",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 53,
+      "source_pixel": [
+        2050,
+        2600
+      ],
+      "expected_code": "Qsa",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 54,
+      "source_pixel": [
+        2745,
+        2620
+      ],
+      "expected_code": "Qss",
+      "review_status": "source_checked"
+    },
+    {
+      "point_id": 55,
+      "source_pixel": [
+        3110,
+        2650
+      ],
+      "expected_code": "Qsi",
+      "review_status": "source_checked"
+    }
+  ],
+  "withhold_radius_native_pixels": 65
+}

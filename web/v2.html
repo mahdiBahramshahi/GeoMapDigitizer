@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>کارگاه دیجیت نقشه | نسخهٔ ۲</title>
+<link rel="stylesheet" href="/v2/app.css">
+</head>
+<body>
+<header>
+<div>
+<h1>کارگاه دیجیت نقشه</h1>
+<small>نسخهٔ ۲ · ترسیم مرز سازندها</small>
+</div>
+<a href="/">نسخهٔ قبلی</a>
+</header>
+<main>
+<aside>
+<form id="job">
+<h2>نقشهٔ ورودی</h2>
+<label for="image">اسکن نقشه یا GeoTIFF</label>
+<input id="image" name="image" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff" required>
+<p class="hint">برای اسکن آسماری و شیراز، قاب و راهنمای ذخیره‌شده با خودِ فایل تطبیق داده می‌شود.</p>
+<details id="framePanel">
+<summary>قاب و مختصات</summary>
+<p class="hint">چهار گوشهٔ قاب اصلی را از بالا چپ و در جهت ساعت‌گرد انتخاب کنید. اعداد چاپ‌شدهٔ اضلاع را در زیر وارد کنید.</p>
+<div class="tools">
+<button type="button" id="pickFrame">انتخاب چهار گوشه</button>
+<button type="button" id="undoFrame">حذف آخرین گوشه</button>
+</div>
+<small id="cornersNote">
+</small>
+<div class="two">
+<label>غرب<input id="west" type="number" step="any" dir="ltr">
+</label>
+<label>شرق<input id="east" type="number" step="any" dir="ltr">
+</label>
+<label>شمال<input id="north" type="number" step="any" dir="ltr">
+</label>
+<label>جنوب<input id="south" type="number" step="any" dir="ltr">
+</label>
+</div>
+<label for="crs">سیستم مختصات اعداد قاب</label>
+<input id="crs" value="EPSG:4326" dir="ltr">
+<small>مقدار اولیه WGS84 است. برای مختصات متری، EPSG چاپ‌شده روی شیت را وارد کنید.</small>
+<label for="georef">یا فایل ژئورفرنس همین اسکن</label>
+<input id="georef" name="georef" type="file" accept=".json">
+</details>
+<details id="legendPanel">
+<summary>راهنما و نام سازندها</summary>
+<p class="hint">دو گوشهٔ مقابلِ قسمت رنگی هر خانهٔ راهنما را روی تصویر بزنید و کد سازند را وارد کنید. بدون راهنمای شناخته‌شده، واحدهای رنگی با شناسهٔ موقت ذخیره می‌شوند.</p>
+<label for="unitCode">کد روی راهنما</label>
+<input id="unitCode" dir="auto" placeholder="مثلاً Lbm">
+<label for="unitName">نام سازند (اختیاری)</label>
+<input id="unitName">
+<div class="tools">
+<button id="pickSample" type="button">انتخاب نمونهٔ رنگ</button>
+</div>
+<ol id="sampleList" class="sample-list">
+</ol>
+<label for="profile">یا پروفایل راهنمای همین اسکن</label>
+<input id="profile" name="profile" type="file" accept=".json">
+</details>
+<button type="button" id="cancelPick" hidden>پایان انتخاب روی تصویر</button>
+<button class="primary" id="start">زمین‌مرجع و دیجیت کن</button>
+<p role="alert" id="msg">
+</p>
+</form>
+<label for="history" id="historyLabel" hidden>اجراهای ذخیره‌شده</label>
+<select id="history" hidden>
+</select>
+<div id="progress" aria-live="polite" hidden>
+<strong id="status">
+</strong>
+<div id="results" hidden>
+<a class="download" id="archive">دریافت ZIP کامل</a>
+<a id="quality" target="_blank" rel="noopener">گزارش هندسه</a>
+</div>
+<details id="layers" hidden>
+<summary>نمایش سازندها</summary>
+<div id="unitList">
+</div>
+</details>
+<details>
+<summary>گزارش اجرا</summary>
+<pre id="log">
+</pre>
+</details>
+</div>
+</aside>
+<article>
+<div class="head">
+<div class="toolbar">
+<h2 id="viewTitle">میز بررسی نقشه</h2>
+<small id="stats">
+</small>
+</div>
+<div class="modes" id="modes" hidden>
+<button type="button" data-mode="contacts">مرزها روی اسکن</button>
+<button type="button" data-mode="formations">پلیگون‌ها</button>
+<button type="button" data-mode="source">اسکن مرجع</button>
+</div>
+</div>
+<div class="stage" id="stage">
+<p id="empty">با انتخاب فایل، تصویر نقشه اینجا نمایش داده می‌شود.</p>
+<div id="sheet" hidden>
+<img id="scan" alt="تصویر نقشه برای بررسی و انتخاب مختصات">
+<canvas id="marks">
+</canvas>
+</div>
+</div>
+<div class="foot">
+<small id="tip" aria-live="polite">پردازش و ذخیرهٔ فایل‌ها روی همین دستگاه انجام می‌شود.</small>
+<label>بزرگ‌نمایی <input id="zoom" type="range" min="50" max="400" step="10" value="100">
+</label>
+</div>
+</article>
+</main>
+<script src="/v2/app.js" defer>
+</script>
+</body>
+</html>

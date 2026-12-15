@@ -1,0 +1,235 @@
+{
+  "schema": "geocontext-1",
+  "image_path": "data/maps/shiraz.jpg",
+  "image_size": [
+    4961,
+    3508
+  ],
+  "image_sha256": "79f54d1a6c7abd5b5f8679005fe34445a9431ef7f41c6b4feb59dfefcc8991cf",
+  "corners": {
+    "TL": [
+      1746.8375125557238,
+      196.9991507006818
+    ],
+    "TR": [
+      3952.2967698808507,
+      194.21042931257597
+    ],
+    "BR": [
+      3954.1647025097636,
+      2716.9066749536714
+    ],
+    "BL": [
+      1742.083299238408,
+      2716.0367291719417
+    ]
+  },
+  "bounds": {
+    "kind": "deg",
+    "west": 52.5,
+    "east": 53.0,
+    "north": 30.0,
+    "south": 29.5,
+    "pairs": {
+      "TL": [
+        52.5,
+        30.0
+      ],
+      "TR": [
+        53.0,
+        30.0
+      ],
+      "BR": [
+        53.0,
+        29.5
+      ],
+      "BL": [
+        52.5,
+        29.5
+      ]
+    }
+  },
+  "crs": "EPSG:4326",
+  "matrix": [
+    [
+      0.00026203191060491436,
+      6.313421403070112e-05,
+      52.102648771876
+    ],
+    [
+      1.9563108248458817e-05,
+      -0.00016352995138296453,
+      30.03981419498687
+    ],
+    [
+      6.605064468119097e-07,
+      1.1943833007625466e-06,
+      1.0
+    ]
+  ],
+  "validation": "four_corner_coordinate_consistency",
+  "coordinate_evidence": {
+    "labels": {
+      "TL": {
+        "raw": {
+          "label_1": "52°30′",
+          "label_2": "30°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          1746.8375125557238,
+          196.9991507006818
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 52.5,
+            "text": "52°30",
+            "bbox": [
+              1737.6666666666667,
+              178.66666666666669,
+              1774.3333333333333,
+              191.0
+            ],
+            "ocr_score": 85.837784,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 30.0,
+            "text": "3000",
+            "bbox": [
+              1714.6666666666667,
+              197.0,
+              1748.6666666666667,
+              212.66666666666669
+            ],
+            "ocr_score": 44.110962,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      },
+      "TR": {
+        "raw": {
+          "label_1": "53°00′",
+          "label_2": "30°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          3952.2967698808507,
+          194.21042931257597
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 53.0,
+            "text": "53°00",
+            "bbox": [
+              3939.0,
+              182.66666666666669,
+              3973.0,
+              194.66666666666669
+            ],
+            "ocr_score": 95.827522,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 30.0,
+            "text": "3000",
+            "bbox": [
+              3956.0,
+              198.0,
+              3993.3333333333335,
+              208.33333333333331
+            ],
+            "ocr_score": 51.744064,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      },
+      "BR": {
+        "raw": {
+          "label_1": "29°30′",
+          "label_2": "53°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          3954.1647025097636,
+          2716.9066749536714
+        ],
+        "crop_box": [
+          3840,
+          2604,
+          4068,
+          2832
+        ],
+        "crop_path": "outputs/shiraz/run_digital_v1/coordinate_evidence/step2_crop_BR.jpg",
+        "local_ocr": {
+          "longitude": {
+            "value": 53.0,
+            "kind": "lon",
+            "bbox": null,
+            "provenance": "vision_pair_from_current_crop"
+          },
+          "latitude": {
+            "value": 29.5,
+            "kind": "lat",
+            "bbox": null,
+            "provenance": "vision_pair_from_current_crop"
+          },
+          "swapped_edges": false
+        }
+      },
+      "BL": {
+        "raw": {
+          "label_1": "52°30′",
+          "label_2": "29°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          1742.083299238408,
+          2716.0367291719417
+        ],
+        "local_ocr": {
+          "longitude": {
+            "kind": "lon",
+            "value": 52.5,
+            "text": "52°30",
+            "bbox": [
+              1727.0,
+              2722.0,
+              1767.0,
+              2737.6666666666665
+            ],
+            "ocr_score": 80.662758,
+            "rotation": 0
+          },
+          "latitude": {
+            "kind": "lat",
+            "value": 29.5,
+            "text": "29°30!N",
+            "bbox": [
+              1704.6666666666667,
+              2697.0,
+              1757.0,
+              2718.0
+            ],
+            "ocr_score": 12.477312,
+            "rotation": 0
+          },
+          "swapped_edges": false
+        }
+      }
+    },
+    "proof_source": "outputs/shiraz/run_digital_v1/local_coordinate_recovery_v3/evidence.json"
+  },
+  "method": "projective_four_corners",
+  "pixel_convention": "corner indices + 0.5 = pixel centers"
+}
