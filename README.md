@@ -1,15 +1,19 @@
-# AutoGeoref
+# GeoMapDigitizer
+
+[![Python tests](https://github.com/mahdiBahramshahi/GeoMapDigitizer/actions/workflows/tests.yml/badge.svg)](https://github.com/mahdiBahramshahi/GeoMapDigitizer/actions/workflows/tests.yml)
 
 Georeference scanned geological maps, classify units from map legends, and export reviewable polygons to GeoPackage, Shapefile, and QGIS.
 
 **v0.2.0 · Experimental · Python 3.11+ · Persian web interface**
-[راهنمای فارسی](docs/WEB_GUIDE_FA.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[راهنمای فارسی](docs/WEB_GUIDE_FA.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Validation results](docs/VALIDATION.md)
 
 ## Run locally
 
-From the repository root on macOS or Linux:
+On macOS or Linux, clone the repository and create an isolated environment.
 
 ```bash
+git clone https://github.com/mahdiBahramshahi/GeoMapDigitizer.git
+cd GeoMapDigitizer
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-digital.txt
