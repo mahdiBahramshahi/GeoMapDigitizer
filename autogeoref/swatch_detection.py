@@ -47,6 +47,17 @@ def _columns(rgb, frame):
             continue
         if sum(.65*width < a < 1.42*width for x, y, a, b in group) < min(3, len(group)):
             continue
+        # Closing can turn the first word of a heading into a small block
+        # aligned with the key. Retain compact samples with actual ink fill
+        # or a full-width frame, checking the ink before closing.
+        def heading(box):
+            x, y, a, b = box
+            if a >= .65*width or b >= .24*width:
+                return False
+            patch = ink[y:y+b, x:x+a]
+            return patch.mean() < .75 and patch.mean(axis=1).max() < .9
+
+        group = [box for box in group if not heading(box)]
         # A nearly white swatch can have only the outline of its neighbours.
         left = round(np.median([x for x, y, a, b in group]))
         lo, hi = max(0, left-round(width*.25)), min(w, left+round(width*1.25))
@@ -88,20 +99,31 @@ def _samples(patch, width):
     size = min(h-2*pad, w-2*pad, max(6, round(.23*width)))
     if size < 4:
         return []
-    if h <= .62*width and w < 1.25*width:
-        return [(pad, pad, w-pad, h-pad)]
-    # Adjacent pastel boxes may be almost identical, but each has a
-    # full-width horizontal frame. Respect these before comparing colors.
+    # A full-width printed separator is stronger evidence than a small
+    # difference in color. Compare with paper on BOTH sides of the line
+    # to handle dark swatches without splitting a repeated hatch.
     gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
-    border = (gray < 175).mean(axis=1)
-    if w < 1.3*width and np.median(gray) > 180:
+    if w < 1.3*width and h > .50*width:
+        strip = gray[:, pad:w-pad].astype(np.int16)
+        offset = max(3, round(.07*width))
+        contrast = np.minimum(strip[:-2*offset], strip[2*offset:])-strip[offset:-offset]
+        if np.median(gray) > 180:
+            rows = np.flatnonzero((gray < 175).mean(axis=1) > .8)
+        else:
+            rows = np.flatnonzero((contrast > 32).mean(axis=1) > .78) + offset
+        lines = [int(group[0]) for group in np.split(rows, np.flatnonzero(np.diff(rows) > offset)+1)
+                 if len(group)]
         cuts = [0]
-        for row in np.where(border > .8)[0]:
-            if .26*width < row-cuts[-1] and h-row > .26*width:
-                cuts.append(int(row))
+        for i, row in enumerate(lines):
+            prev = lines[i-1] if i else 0
+            following = lines[i+1] if i+1 < len(lines) else h
+            if min(row-prev, following-row) >= .24*width:
+                cuts.append(row)
         if len(cuts) > 1:
             return [(a, b+top, c, d+top) for top, bottom in zip(cuts, cuts[1:]+[h])
                     for a, b, c, d in _samples(patch[top:bottom], width)]
+    if h <= .62*width and w < 1.25*width:
+        return [(pad, pad, w-pad, h-pad)]
     lab = cv2.cvtColor(cv2.medianBlur(patch, 5), cv2.COLOR_RGB2LAB).astype(np.float32)
     lab[:, :, 0] *= 100/255
     # Look for coherent interiors rather than clustering individual ink pixels.

@@ -177,7 +177,39 @@ def repair_overprint(rgb, strokes, *, known_palette=False):
     return result
 
 
-def contact_basins(rgb, delta):
+def close_color_edges(fill, entries):
+    """Protect subtle steps supported by two different, stable legend fills."""
+    from scipy.spatial import cKDTree
+
+    palette = np.float32([[e['color_rgb'] for e in entries if not e.get('spectral_parent')]])
+    if palette.shape[1] < 2:
+        return None
+    lab = cv2.cvtColor(palette/255, cv2.COLOR_RGB2LAB)[0]
+    gap = np.linalg.norm(lab[:, None]-lab[None], axis=-1)
+    eligible = (gap >= .8) & (gap < 10)
+    if not eligible.any():
+        return None
+    # A two-sided jump over a few pixels is evidence for a contact.
+    # A gradual tint change, or a single noisy pixel, is not.
+    sample = cv2.boxFilter(fill, cv2.CV_32F, (7, 7))[1::3, 1::3]
+    if not sample.size:
+        return None
+    colors = cv2.cvtColor(sample/255, cv2.COLOR_RGB2LAB)
+    distances, index = cKDTree(lab).query(colors)
+    ridge = np.zeros(index.shape, np.uint8)
+    for ids, error, out in ((index, distances, ridge), (index.T, distances.T, ridge.T)):
+        left, right = ids[:-4], ids[4:]
+        near = eligible[left, right] & (np.maximum(error[:-4], error[4:]) < .46*gap[left, right])
+        out[2:-2] |= near
+    if not ridge.any():
+        return None
+    # Eliminate isolated hits, then close one-sample gaps along a line.
+    ridge[cv2.boxFilter(ridge, -1, (3, 3), normalize=False) < 3] = 0
+    ridge = cv2.morphologyEx(ridge, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    return cv2.resize(ridge, fill.shape[1::-1], interpolation=cv2.INTER_NEAREST).astype(bool)
+
+
+def contact_basins(rgb, delta, *, guide=None, return_fill=False):
     fill = paper_fill(rgb, delta)
     lab = cv2.cvtColor(fill, cv2.COLOR_RGB2LAB)
     elevation = np.zeros(lab.shape[:2], np.float32)
@@ -187,6 +219,10 @@ def contact_basins(rgb, delta):
         span = cv2.morphologyEx(smooth, cv2.MORPH_GRADIENT, brush)
         elevation += (span.astype(np.float32) * scale) ** 2
     np.sqrt(elevation, out=elevation)
+    if guide:
+        steps = close_color_edges(fill, guide)
+        if steps is not None:
+            elevation[steps] = np.maximum(elevation[steps], 8)
     # A stable interior on either side of a contact supplies its own marker,
     # including the interior of a closed ring and long narrow outcrops.
     cores = (elevation < 4.5).astype(np.uint8)
@@ -220,6 +256,8 @@ def contact_basins(rgb, delta):
                 next_id += 1
                 markers[y + iy, x + ix] = next_id
     basins = watershed(elevation, markers, connectivity=1)
+    if return_fill:
+        return basins, lab, elevation, fill
     return basins, lab, elevation
 
 
@@ -261,6 +299,36 @@ def refine_contacts(labels, lab, edge, rgb):
     return labels
 
 
+def snap_contacts(labels, lab, entries):
+    """Move a boundary toward clean paper without introducing a third class."""
+    lut = np.zeros((max(e['unit_id'] for e in entries)+1, 3), np.float32)
+    ids = [e['unit_id'] for e in entries]
+    lut[ids] = cv2.cvtColor(np.float32([[e['color_rgb'] for e in entries]])/255, cv2.COLOR_RGB2LAB)[0]
+    cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    for _ in range(2):
+        y, x = np.where(cv2.erode(labels, cross) != cv2.dilate(labels, cross))
+        if not len(y):
+            break
+        neighbors = np.pad(labels, 1, mode='edge')
+        bank = np.stack([neighbors[y+dy, x+dx] for dy, dx in ((1, 0), (1, 2), (0, 1), (2, 1))])
+        center = labels[y, x]
+        # A printed stroke can be intermediate between the two fills.
+        # Require a clear, persistent majority from one of the two banks.
+        paper = lab[y, x].astype(np.float32)
+        paper[:, 0] *= 100/255
+        paper[:, 1:] -= 128
+        before = deltaE_ciede2000(paper, lut[center])
+        for candidate in (bank.min(axis=0), bank.max(axis=0)):
+            eligible = (candidate != center) & (before > 10) & ((bank == candidate).sum(axis=0) >= 2)
+            if not eligible.any():
+                continue
+            after = deltaE_ciede2000(paper[eligible], lut[candidate[eligible]])
+            eligible[eligible] = (after < 8) & (after+6 < before[eligible])
+            labels[y[eligible], x[eligible]] = candidate[eligible]
+            before[eligible] = 0
+    return labels
+
+
 def absorb_print_specks(labels, lab, edge):
     """Absorb enclosed flecks only when the adjacent paper has the same fill."""
     components = label(labels, connectivity=1)
@@ -287,7 +355,7 @@ def absorb_print_specks(labels, lab, edge):
     return labels
 
 
-def basin_colors(basins, lab):
+def basin_colors(basins, lab, *, rgb=False):
     """The median fill of an entire basin is robust to residual print ink."""
     count = int(basins.max()) + 1
     sizes = np.bincount(basins.ravel(), minlength=count)
@@ -300,7 +368,12 @@ def basin_colors(basins, lab):
             ids = basins[y:y + 256] * 256 + lab[y:y + 256, :, channel]
             hist += np.bincount(ids.ravel(), minlength=count * 256).reshape(count, 256).astype(np.int32)
         colors[:, channel] = (hist.cumsum(axis=1, dtype=np.int32) >= ((sizes + 1) // 2)[:, None]).argmax(axis=1)
-    colors[:, 0] *= 100 / 255
+    if rgb:
+        # Convert once per median RGB, preserving sub-unit Lab differences.
+        colors = cv2.cvtColor(colors[None]/255, cv2.COLOR_RGB2LAB)[0]
+        colors[:, 1:] += 128
+    else:
+        colors[:, 0] *= 100 / 255
     return colors, sizes
 
 
@@ -385,31 +458,43 @@ def region_units(rgb, entries, valid=None, textures=None):
     return trace_units(rgb, entries, valid, textures)[:3]
 
 
-def trace_units(rgb, entries, valid=None, textures=None, *, detected=False):
+def trace_units(rgb, entries, valid=None, textures=None, *, detected=False, adaptive=False, learner=None):
     """Return labels and the same ink-cleaned Lab grid for face measurements."""
     delta, candidate = palette_evidence(rgb, entries) if entries else (None, None)
     # A detected guide can miss a fill. Retain the underlying paper when
     # ink detection would otherwise discard an unrepresented shade.
-    basins, lab, edge = contact_basins(rgb, None if detected else delta)
+    calibrated = learner is not None and learner[0].calibrated
+    basins, lab, edge, fill = contact_basins(rgb, None if detected or calibrated else delta,
+                                            guide=entries if adaptive else None, return_fill=True)
     del delta
-    colors, sizes = basin_colors(basins, lab)
+    if calibrated:
+        # Compare like with like. Stroke removal is useful for watershed
+        # markers but changes the median tone of densely hatched swatches.
+        lab = cv2.cvtColor(cv2.medianBlur(learner[1], 5), cv2.COLOR_RGB2LAB)
+    precise = adaptive and not calibrated
+    colors, sizes = basin_colors(basins, fill if precise else lab, rgb=precise)
+    del fill
     if valid is not None:
         sizes = np.bincount(basins[valid], minlength=len(sizes))
     inferred = not entries
     entries = entries or color_groups(colors, sizes)
     active = [e for e in entries if not e.get('spectral_parent')]
     palette = np.uint8([[e['color_rgb'] for e in active]])
-    reference = cv2.cvtColor(palette, cv2.COLOR_RGB2LAB)[0].astype(np.float32)
-    reference[:, 0] *= 100 / 255
+    if precise:
+        reference = cv2.cvtColor(palette.astype(np.float32)/255, cv2.COLOR_RGB2LAB)[0]
+        reference[:, 1:] += 128
+    else:
+        reference = cv2.cvtColor(palette, cv2.COLOR_RGB2LAB)[0].astype(np.float32)
+        reference[:, 0] *= 100 / 255
     costs = np.linalg.norm(colors[:, None, :] - reference, axis=2)
-    if inferred or detected:
+    if inferred or detected or adaptive or learner:
         # Center OpenCV's unsigned a/b channels before perceptual comparison.
         # Retain part of the uncompressed chroma distance on saturated paper.
         offset = np.float32([0, 128, 128])
         centered = colors - offset
         for i, ref in enumerate(reference - offset):
             perceptual = deltaE_ciede2000(centered, ref[None])
-            costs[:, i] = .35 * costs[:, i] + .65 * perceptual
+            costs[:, i] = perceptual if adaptive else .35 * costs[:, i] + .65 * perceptual
     for i, entry in enumerate(active):
         variants = entry.get('print_variants', [])
         if variants:
@@ -418,7 +503,19 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False):
             for sample in measured:
                 # Prefer the legend when another formation directly matches
                 # its swatch. A replicated print shade is secondary evidence.
-                costs[:, i] = np.minimum(costs[:, i], np.linalg.norm(colors - sample, axis=1) + 2.5)
+                distance = (deltaE_ciede2000(centered, (sample-offset)[None]) + 1 if calibrated
+                            else np.linalg.norm(colors - sample, axis=1) + 2.5)
+                costs[:, i] = np.minimum(costs[:, i], distance)
+    if adaptive:
+        radii = np.array([e['tolerance_de00'] for e in active])
+        # Do not reward a broad tolerance when all colors are a poor fit.
+        if precise:
+            costs -= np.clip(2*radii-costs, 0, costs) * .75
+        else:
+            costs -= np.minimum(costs, radii) * .75
+    if learner:
+        from .legend_audit import score_basins
+        samples = score_basins(*learner, basins, edge, active, costs)
     if textures is not None:
         observed = texture_evidence(basins, textures, active)
         best = costs.min(axis=1)
@@ -436,6 +533,12 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False):
     # no persistent edge tends to take the class across its longest border.
     # Strong edges and a distinctly better interior fill both resist a merge.
     pairs, penalties = adjacency(basins, edge)
+    if calibrated:
+        # A tiny hatch fragment inside a larger unit needs stronger
+        # support than a distinct new fill on the opposite bank.
+        a, b = pairs.T
+        close = np.linalg.norm(colors[a]-colors[b], axis=1) < 12
+        penalties[close] *= 2.5
     neighbours = [[] for _ in sizes]
     for (a, b), weight in zip(pairs, penalties):
         neighbours[a].append((b, weight))
@@ -455,7 +558,10 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False):
             break
     ids = np.asarray([e['unit_id'] for e in active], dtype=np.uint16)
     labels = ids[assignment[basins]]
-    labels = absorb_print_specks(refine_contacts(labels, lab, edge, rgb), lab, edge)
+    labels = refine_contacts(labels, lab, edge, rgb)
+    if calibrated:
+        labels = snap_contacts(labels, lab, active)
+    labels = absorb_print_specks(labels, lab, edge)
     recovered = 0
     if candidate is not None and len(active) >= 3:
         recovered = recover_thin_beds(labels, rgb, candidate, valid, lab)
@@ -464,6 +570,8 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False):
     report = {'method': 'contact gradient, connected interior markers, watershed, region median and adjacency',
               'basins': len(sizes) - 1, 'basin_adjacencies': len(pairs),
               'thin_bed_pixels_recovered': recovered}
+    if learner:
+        report['texture_patches'] = samples
     return labels, entries, report, lab
 
 

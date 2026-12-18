@@ -176,8 +176,13 @@ el('sheet').onclick = event => {
     if (!face) return setTip('در این نقطه پلیگون فعالی دیده نمی‌شود.');
     const u = review.units.get(face.unit);
     const parts = [u.code, u.name];
+    if (v3 && Number.isFinite(u.tolerance)) {
+      parts.push('آستانهٔ رنگ ΔE₀₀ ' + u.tolerance.toLocaleString('fa', {maximumFractionDigits: 2}));
+    }
     const reasons = {model_disagreement: 'پیشنهاد مدل محلی با تشخیص رنگ متفاوت است', similar_swatches: 'رنگ چند واحد نزدیک است', poor_color_match: 'رنگ داخل پلیگون با راهنما تطابق کافی ندارد',
       conflicting_codes: 'در پلیگون چند کد متفاوت خوانده شده است', source_code: 'کد چاپی روی شیت', source_pattern: 'الگوی چاپی راهنما',
+      texture_consensus: 'بافت تکرارشونده در داخل محدوده، انتخاب این کلاس را تأیید کرد',
+      unconfirmed_swatch: 'وجود این نمونهٔ راهنما در محدوده هنوز تأیید نشده است',
       plain_fill: 'رنگ سازگار با نمونهٔ ساده و بدون نقش تکراری', mixed_evidence: 'ترکیب چند نوع شاهد'};
     if (reasons[face.status]) parts.push(reasons[face.status]);
     if (face.candidates) parts.push('کدهای پیشنهادی ' + face.candidates);
@@ -324,6 +329,9 @@ async function poll(id) {
       if (quality.detected_swatches || quality.legend_method === 'detected_legend_swatches') {
         el('editLegend').hidden = false;
         el('modelReport').textContent += 'شناسه‌های L موقت‌اند. تصویر نمونه‌ها را با راهنمای اصلی مقایسه کنید.';
+      } else if (model.calibrated_classes) {
+        el('editLegend').hidden = false;
+        el('modelReport').textContent += `برای ${number(model.calibrated_classes)} کلاس، رنگ و بافت از نمونه‌های داخل همین اسکن یاد گرفته شد. برای دیدن آستانهٔ رنگ هر کلاس، روی محدوده بزنید.`;
       }
     }
     if (quality.legend_method === 'unnamed_color_groups') el('status').textContent = 'خروجی با شناسه‌های رنگی موقت ذخیره شد.';

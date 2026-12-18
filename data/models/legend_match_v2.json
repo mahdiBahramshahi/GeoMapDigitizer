@@ -1,0 +1,31 @@
+{
+  "sources": [
+    {
+      "source_sha256": "79f54d1a6c7abd5b5f8679005fe34445a9431ef7f41c6b4feb59dfefcc8991cf",
+      "source": "shiraz.jpg",
+      "swatches": 37,
+      "calibration_boxes": 0,
+      "augmented_patches": 9472,
+      "near_caption_patches": 1733
+    },
+    {
+      "source_sha256": "8f4aecb5493c6a74651a6fb6f991856cc4f013b97e1d582cf2fe6574c275e8b7",
+      "source": "baghat.jpg",
+      "swatches": 45,
+      "calibration_boxes": 106,
+      "augmented_patches": 11520,
+      "near_caption_patches": 0
+    }
+  ],
+  "layers": [
+    25,
+    40,
+    16,
+    1
+  ],
+  "pairs": 90900,
+  "seed": 173,
+  "epochs": 48,
+  "parameters": 1713,
+  "weights_sha256": "2e4f4883df7cbf07f00a582deb703ce3b6737f5632a5bed4b51e3ccc0b3ede63"
+}

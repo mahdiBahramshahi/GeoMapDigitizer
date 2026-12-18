@@ -1,0 +1,514 @@
+{
+  "map_name": "Baghat",
+  "map_name_fa": "باغات",
+  "source": {
+    "image_sha256": "8f4aecb5493c6a74651a6fb6f991856cc4f013b97e1d582cf2fe6574c275e8b7",
+    "image_path": "data/maps/baghat.jpg"
+  },
+  "review_status": "Manual transcription and print samples, pending geological review",
+  "entries": [
+    {
+      "unit_id": 1,
+      "unit_key": "Qc",
+      "code_raw": "Qc",
+      "sample_bbox": [268, 57, 299, 84],
+      "description_fa": "پهنهٔ رسی",
+      "calibration_boxes": [
+        [3074, 112, 3136, 165],
+        [2843, 198, 2890, 246]
+      ]
+    },
+    {
+      "unit_id": 2,
+      "unit_key": "Qal",
+      "code_raw": "Qal",
+      "sample_bbox": [158, 57, 182, 83],
+      "description_fa": "آبرفت جدید و رسوبات آبراهه",
+      "calibration_boxes": [
+        [1303, 1452, 1342, 1481],
+        [2964, 444, 2978, 481],
+        [1328, 1478, 1350, 1490]
+      ]
+    },
+    {
+      "unit_id": 3,
+      "unit_key": "Qt2",
+      "code_raw": "Qt2",
+      "sample_bbox": [159, 105, 192, 132],
+      "description_fa": "مخروط‌افکنه و پادگانهٔ جوان",
+      "calibration_boxes": [
+        [1740, 140, 1790, 185],
+        [3100, 555, 3144, 590],
+        [2250, 1900, 2284, 1932],
+        [1620, 1010, 1650, 1045]
+      ]
+    },
+    {
+      "unit_id": 4,
+      "unit_key": "Qt1",
+      "code_raw": "Qt1",
+      "sample_bbox": [160, 152, 187, 178],
+      "description_fa": "مخروط‌افکنه و پادگانهٔ قدیمی",
+      "calibration_boxes": [
+        [2427, 2005, 2460, 2037],
+        [3291, 1413, 3324, 1465],
+        [2387, 2072, 2402, 2095],
+        [3474, 125, 3488, 146]
+      ]
+    },
+    {
+      "unit_id": 5,
+      "unit_key": "PlQcb",
+      "code_raw": "PlQcb",
+      "sample_bbox": [158, 200, 187, 227],
+      "description_fa": "کنگلومرای بختیاری و ماسه‌سنگ",
+      "calibration_boxes": [
+        [2349, 2512, 2395, 2555],
+        [1391, 1565, 1435, 1600],
+        [3420, 2190, 3460, 2237],
+        [2937, 2280, 2976, 2318]
+      ]
+    },
+    {
+      "unit_id": 6,
+      "unit_key": "Plm",
+      "code_raw": "Plm",
+      "sample_bbox": [208, 249, 247, 275],
+      "description_fa": "مارن، گچ، آهک و ماسه‌سنگ",
+      "calibration_boxes": [
+        [2561, 2325, 2594, 2367],
+        [2447, 2414, 2480, 2440]
+      ]
+    },
+    {
+      "unit_id": 7,
+      "unit_key": "Ms",
+      "code_raw": "Ms",
+      "sample_bbox": [222, 293, 248, 322],
+      "description_fa": "مارن گچ‌دار، ماسه‌سنگ و کنگلومرا",
+      "calibration_boxes": [
+        [3224, 2583, 3266, 2620],
+        [3065, 2525, 3100, 2548]
+      ]
+    },
+    {
+      "unit_id": 8,
+      "unit_key": "Mc",
+      "code_raw": "Mc",
+      "sample_bbox": [218, 330, 247, 351],
+      "description_fa": "رسوبات مولاس",
+      "calibration_boxes": [
+        [2895, 2064, 2918, 2086],
+        [1615, 1098, 1648, 1110],
+        [2492, 1995, 2505, 2009]
+      ]
+    },
+    {
+      "unit_id": 9,
+      "unit_key": "OMl",
+      "code_raw": "OMl",
+      "sample_bbox": [217, 373, 248, 398],
+      "description_fa": "آهک ریفی و مارنی",
+      "calibration_boxes": [
+        [3599, 119, 3610, 167],
+        [3549, 165, 3564, 182]
+      ]
+    },
+    {
+      "unit_id": 10,
+      "unit_key": "Of",
+      "code_raw": "Of",
+      "sample_bbox": [217, 421, 248, 449],
+      "description_fa": "فلیش، کنگلومرا و ماسه‌سنگ",
+      "calibration_boxes": [
+        [1902, 1327, 1914, 1335]
+      ]
+    },
+    {
+      "unit_id": 11,
+      "unit_key": "El",
+      "code_raw": "El",
+      "sample_bbox": [217, 468, 247, 496],
+      "description_fa": "آهک نومولیت‌دار",
+      "calibration_boxes": [
+        [1455, 1275, 1476, 1292],
+        [1541, 1339, 1556, 1363]
+      ]
+    },
+    {
+      "unit_id": 12,
+      "unit_key": "Kl",
+      "code_raw": "Kl",
+      "sample_bbox": [158, 516, 188, 541],
+      "description_fa": "آهک اوربیتولین‌دار",
+      "calibration_boxes": [
+        [1813, 2170, 1855, 2202],
+        [1497, 2047, 1536, 2074],
+        [1427, 1942, 1443, 1977],
+        [2190, 2521, 2214, 2542],
+        [2856, 2638, 2881, 2655],
+        [1659, 1416, 1676, 1427],
+        [1713, 1307, 1733, 1323]
+      ]
+    },
+    {
+      "unit_id": 13,
+      "unit_key": "Kc",
+      "code_raw": "Kc",
+      "sample_bbox": [196, 548, 216, 576],
+      "description_fa": "ماسه‌سنگ و کنگلومرای قاعده‌ای"
+    },
+    {
+      "unit_id": 14,
+      "unit_key": "JKlv",
+      "code_raw": "JKlv",
+      "sample_bbox": [156, 595, 169, 646],
+      "description_fa": "تناوب آهک و گدازهٔ بازالتی تا آندزیتی",
+      "calibration_boxes": [
+        [1340, 2326, 1381, 2360],
+        [1766, 2431, 1800, 2479],
+        [1821, 1941, 1845, 1965],
+        [1504, 2221, 1540, 2254]
+      ]
+    },
+    {
+      "unit_id": 15,
+      "unit_key": "JKl",
+      "code_raw": "JKl",
+      "sample_bbox": [172, 607, 190, 650],
+      "description_fa": "آهک ورقه‌ای نازک‌لایه",
+      "calibration_boxes": [
+        [1378, 2213, 1398, 2237],
+        [1446, 2290, 1458, 2323],
+        [2435, 971, 2462, 999]
+      ]
+    },
+    {
+      "unit_id": 16,
+      "unit_key": "JKv",
+      "code_raw": "JKv",
+      "sample_bbox": [178, 696, 191, 719],
+      "description_fa": "گدازهٔ آندزیتی تا بازالتی",
+      "calibration_boxes": [
+        [1340, 2120, 1370, 2150],
+        [1509, 2290, 1538, 2317]
+      ]
+    },
+    {
+      "unit_id": 17,
+      "unit_key": "JKt1",
+      "code_raw": "JKt1",
+      "sample_bbox": [196, 598, 226, 653],
+      "description_fa": "کنگلومرا، ماسه‌سنگ و شیل توربیدایتی",
+      "calibration_boxes": [
+        [2190, 1244, 2226, 1291],
+        [2145, 1386, 2182, 1427],
+        [3261, 1557, 3288, 1580]
+      ]
+    },
+    {
+      "unit_id": 18,
+      "unit_key": "JKtc",
+      "code_raw": "JKtc",
+      "sample_bbox": [233, 664, 258, 752],
+      "description_fa": "توربیدایت عمدتاً کنگلومرایی",
+      "calibration_boxes": [
+        [1996, 1287, 2013, 1320],
+        [3585, 839, 3607, 865]
+      ]
+    },
+    {
+      "unit_id": 19,
+      "unit_key": "JKt2",
+      "code_raw": "JKt2",
+      "sample_bbox": [264, 620, 295, 645],
+      "description_fa": "توربیدایت دگرگون و تغییرشکل‌یافته",
+      "calibration_boxes": [
+        [1492, 535, 1529, 564],
+        [1822, 644, 1856, 681],
+        [3336, 941, 3383, 972]
+      ]
+    },
+    {
+      "unit_id": 20,
+      "unit_key": "Jl",
+      "code_raw": "Jl",
+      "sample_bbox": [283, 654, 317, 706],
+      "description_fa": "آهک اوولیتی",
+      "calibration_boxes": [
+        [1715, 1069, 1729, 1082]
+      ]
+    },
+    {
+      "unit_id": 21,
+      "unit_key": "Jgd",
+      "code_raw": "Jgd",
+      "sample_bbox": [157, 762, 189, 816],
+      "description_fa": "گابرو دیوریت",
+      "calibration_boxes": [
+        [2074, 1247, 2091, 1265]
+      ]
+    },
+    {
+      "unit_id": 22,
+      "unit_key": "Jv",
+      "code_raw": "Jv",
+      "sample_bbox": [196, 762, 226, 802],
+      "description_fa": "دایک‌های صفحه‌ای",
+      "calibration_boxes": [
+        [2255, 1462, 2304, 1506],
+        [2464, 1614, 2504, 1654],
+        [3435, 1727, 3470, 1768],
+        [1615, 1376, 1639, 1401]
+      ]
+    },
+    {
+      "unit_id": 23,
+      "unit_key": "Jf",
+      "code_raw": "Jf",
+      "sample_bbox": [235, 801, 294, 825],
+      "description_fa": "فلیش ژوراسیک",
+      "calibration_boxes": [
+        [3543, 979, 3593, 1024]
+      ]
+    },
+    {
+      "unit_id": 24,
+      "unit_key": "CPl",
+      "code_raw": "CPl",
+      "sample_bbox": [158, 949, 196, 1037],
+      "description_fa": "آهک توربیدایتی",
+      "calibration_boxes": [
+        [2390, 64, 2440, 117],
+        [2468, 253, 2505, 295],
+        [2180, 1671, 2219, 1714],
+        [2461, 1859, 2499, 1874],
+        [2468, 476, 2505, 514]
+      ]
+    },
+    {
+      "unit_id": 25,
+      "unit_key": "CPs",
+      "code_raw": "CPs",
+      "sample_bbox": [206, 1016, 293, 1040],
+      "description_fa": "ماسه‌سنگ و شیل توربیدایتی کم‌دگرگون",
+      "calibration_boxes": [
+        [2368, 344, 2411, 381],
+        [2556, 93, 2581, 122],
+        [2152, 48, 2171, 74],
+        [2665, 2003, 2701, 2033]
+      ]
+    },
+    {
+      "unit_id": 26,
+      "unit_key": "CPb",
+      "code_raw": "CPb",
+      "sample_bbox": [278, 981, 294, 1009],
+      "description_fa": "گدازهٔ بالشی آندزیتی تا بازالتی",
+      "calibration_boxes": [
+        [2595, 688, 2622, 701]
+      ]
+    },
+    {
+      "unit_id": 27,
+      "unit_key": "DCm",
+      "code_raw": "DCm",
+      "sample_bbox": [218, 1057, 245, 1083],
+      "description_fa": "کالک‌شیست، میکاشیست و شیست سیاه",
+      "calibration_boxes": [
+        [3575, 2065, 3601, 2095]
+      ]
+    },
+    {
+      "unit_id": 28,
+      "unit_key": "Dl",
+      "code_raw": "Dl",
+      "sample_bbox": [206, 1092, 245, 1119],
+      "description_fa": "مرمر کلسیتی توده‌ای",
+      "calibration_boxes": [
+        [1347, 336, 1361, 355],
+        [1609, 679, 1643, 692]
+      ]
+    },
+    {
+      "unit_id": 29,
+      "unit_key": "Dd",
+      "code_raw": "Dd",
+      "sample_bbox": [156, 1092, 199, 1119],
+      "description_fa": "مرمر دولومیتی توده‌ای",
+      "calibration_boxes": [
+        [1504, 62, 1523, 79]
+      ]
+    },
+    {
+      "unit_id": 30,
+      "unit_key": "Pz3",
+      "code_raw": "Pz3",
+      "sample_bbox": [156, 1141, 197, 1222],
+      "description_fa": "تناوب مرمر و شیست تفکیک‌نشده",
+      "calibration_boxes": [
+        [2574, 1113, 2616, 1153],
+        [3456, 369, 3478, 424],
+        [1968, 1614, 1997, 1640],
+        [1353, 258, 1377, 279]
+      ]
+    },
+    {
+      "unit_id": 31,
+      "unit_key": "Pz3c",
+      "code_raw": "Pz3c",
+      "sample_bbox": [206, 1141, 235, 1166],
+      "description_fa": "تناوب کالک‌شیست و گارنت‌شیست",
+      "calibration_boxes": [
+        [3298, 989, 3331, 1009],
+        [3087, 868, 3120, 895]
+      ]
+    },
+    {
+      "unit_id": 32,
+      "unit_key": "Pz3m",
+      "code_raw": "Pz3m",
+      "sample_bbox": [206, 1174, 235, 1208],
+      "description_fa": "مرمر کلسیتی یا دولومیتی توده‌ای",
+      "calibration_boxes": [
+        [3418, 1073, 3451, 1104],
+        [3225, 1182, 3256, 1204]
+      ]
+    },
+    {
+      "unit_id": 33,
+      "unit_key": "Pz3d",
+      "code_raw": "Pz3d",
+      "sample_bbox": [243, 1175, 289, 1200],
+      "description_fa": "مرمر دولومیتی با میان‌لایه‌های شیست",
+      "calibration_boxes": [
+        [3128, 1960, 3179, 2028],
+        [3345, 2001, 3390, 2029],
+        [3525, 1179, 3563, 1204]
+      ]
+    },
+    {
+      "unit_id": 34,
+      "unit_key": "Pz3b",
+      "code_raw": "Pz3b",
+      "sample_bbox": [269, 1211, 292, 1234],
+      "description_fa": "گدازهٔ مافیک و اولترامافیک دگرگون"
+    },
+    {
+      "unit_id": 35,
+      "unit_key": "Pz3g",
+      "code_raw": "Pz3g",
+      "sample_bbox": [207, 1327, 240, 1350],
+      "description_fa": "شیست سبز و شیست سیاه",
+      "calibration_boxes": [
+        [3516, 739, 3556, 786],
+        [3353, 313, 3372, 335],
+        [3180, 1227, 3207, 1246]
+      ]
+    },
+    {
+      "unit_id": 36,
+      "unit_key": "Pz2",
+      "code_raw": "Pz2",
+      "sample_bbox": [157, 1366, 194, 1422],
+      "description_fa": "مجموعهٔ گنیس، میکاشیست و آمفیبولیت",
+      "calibration_boxes": [
+        [3084, 1034, 3123, 1077],
+        [1454, 243, 1492, 273],
+        [1693, 486, 1726, 516]
+      ]
+    },
+    {
+      "unit_id": 37,
+      "unit_key": "Pz2gn",
+      "code_raw": "Pz2gn",
+      "sample_bbox": [242, 1468, 278, 1496],
+      "description_fa": "گنیس چشمی",
+      "calibration_boxes": [
+        [1545, 365, 1593, 413],
+        [3310, 616, 3348, 643]
+      ]
+    },
+    {
+      "unit_id": 38,
+      "unit_key": "Pz2a",
+      "code_raw": "Pz2a",
+      "sample_bbox": [244, 1367, 292, 1401],
+      "description_fa": "آمفیبولیت",
+      "calibration_boxes": [
+        [3369, 475, 3412, 506]
+      ]
+    },
+    {
+      "unit_id": 39,
+      "unit_key": "Pz2ms",
+      "code_raw": "Pz2ms",
+      "sample_bbox": [204, 1425, 236, 1499],
+      "description_fa": "میکاشیست، گنیس و آمفیبولیت",
+      "calibration_boxes": [
+        [2934, 1052, 2971, 1108],
+        [2868, 1147, 2901, 1178]
+      ]
+    },
+    {
+      "unit_id": 40,
+      "unit_key": "pC-Pz1",
+      "code_raw": "pC-Pz1",
+      "sample_bbox": [156, 1531, 204, 1557],
+      "description_fa": "تناوب گدازه‌های مافیک و اولترامافیک دگرگون",
+      "calibration_boxes": [
+        [2963, 1294, 2980, 1325],
+        [2846, 1291, 2860, 1302]
+      ]
+    },
+    {
+      "unit_id": 41,
+      "unit_key": "pC-Pz1um",
+      "code_raw": "pC-Pz1um",
+      "sample_bbox": [257, 1528, 291, 1549],
+      "description_fa": "سنگ‌های اولترامافیک و مافیک دگرگون"
+    },
+    {
+      "unit_id": 42,
+      "unit_key": "pCgb",
+      "code_raw": "pCgb",
+      "sample_bbox": [156, 1566, 179, 1590],
+      "description_fa": "گابروی لایه‌ای دگرگون و تغییرشکل‌یافته",
+      "calibration_boxes": [
+        [3108, 1818, 3140, 1852],
+        [3435, 1820, 3463, 1852],
+        [1874, 1484, 1891, 1510]
+      ]
+    },
+    {
+      "unit_id": 43,
+      "unit_key": "JKmt",
+      "code_raw": "JKmt",
+      "sample_bbox": [157, 1733, 187, 1760],
+      "description_fa": "معادل دگرگون و برشی توربیدایت ژوراسیک",
+      "calibration_boxes": [
+        [2297, 1145, 2338, 1185],
+        [2415, 1128, 2443, 1164],
+        [2849, 1354, 2865, 1378],
+        [1940, 951, 1965, 977]
+      ]
+    },
+    {
+      "unit_id": 44,
+      "unit_key": "Jmv",
+      "code_raw": "Jmv",
+      "sample_bbox": [157, 1781, 185, 1807],
+      "description_fa": "سنگ‌های آتشفشانی برشی ژوراسیک"
+    },
+    {
+      "unit_id": 45,
+      "unit_key": "g",
+      "code_raw": "g",
+      "sample_bbox": [157, 1924, 184, 1950],
+      "description_fa": "پلاژیوگرانیت، ترونجمیت و گرانودیوریت دگرگون",
+      "calibration_boxes": [
+        [3596, 768, 3608, 783]
+      ]
+    }
+  ]
+}

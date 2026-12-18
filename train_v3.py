@@ -17,30 +17,31 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from autogeoref.legend_audit import _features, _windows
+from autogeoref.legend_audit import _features, _windows, reference_patches
 from autogeoref.patch_matcher import LAYERS, WEIGHTS, PatchMatcher, descriptor, differences
 
 ROOT = Path(__file__).resolve().parent
 SEED = 173
 
 
-def training_examples():
-    """Only the Shiraz guide and printed captions, never validation points."""
-    profile = json.loads((ROOT / 'profiles/shiraz.json').read_text())
-    path = ROOT / 'data/maps/shiraz.jpg'
+def training_examples(profile_file, filename):
+    """Pair only within a sheet. Validation points are never inputs."""
+    profile = json.loads((ROOT / 'profiles' / profile_file).read_text())
+    path = ROOT / 'data/maps' / filename
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if digest != profile['source']['image_sha256']:
-        raise ValueError('اسکن شیراز با پروفایل آموزشی سازگار نیست.')
+        raise ValueError(f'اسکن {filename} با پروفایل آموزشی سازگار نیست.')
     rng = np.random.default_rng(SEED)
-    with Image.open(path) as image:
+    with Image.open(path) as source:
+        image = source.convert('RGB')
         entries = profile['entries']
         codes = [e['code_raw'] for e in entries]
         references, queries, targets = [], [], []
         for i, entry in enumerate(entries):
-            crop = np.asarray(image.crop(entry['sample_bbox']).convert('RGB'))
-            h, w = crop.shape[:2]
-            grid = _windows(crop)[4:h-4, 4:w-4].reshape(-1, 9, 9, 3)
-            references.append(np.median(descriptor(_features(grid)), axis=0))
+            grids = list(reference_patches(image, entry, 1., 24))
+            signatures = [np.median(descriptor(_features(p)), axis=0) for p in grids]
+            references.append(np.median(signatures, axis=0))
+            grid = np.concatenate(grids)
             # Multiple prints of the same swatch: gain, tint, sensor noise,
             # blur and thin overlaid strokes. Never assign a new unit ID.
             n = 256
@@ -58,7 +59,7 @@ def training_examples():
         # Real near-caption patches supply weak labels for differences
         # between the printed guide and the actual fill on this scan.
         count = 0
-        for item in profile['printed_codes']:
+        for item in profile.get('printed_codes', []):
             if item['code'] not in codes:
                 continue
             idx = codes.index(item['code'])
@@ -85,12 +86,16 @@ def training_examples():
     pairs = differences(queries[:, None, :], references[ids])
     return (pairs.reshape(-1, LAYERS[0]), (ids == targets[:, None]).ravel(),
             dict(source_sha256=digest, source=path.name, swatches=len(entries),
+                 calibration_boxes=sum(len(e.get('calibration_boxes', [])) for e in entries),
                  augmented_patches=len(queries)-count, near_caption_patches=count))
 
 
 def train(output):
     cv2.setNumThreads(1)
-    x, y, report = training_examples()
+    sheets = [training_examples('shiraz.json', 'shiraz.jpg'),
+              training_examples('v3/baghat.json', 'baghat.jpg')]
+    x, y = (np.concatenate([s[i] for s in sheets]) for i in (0, 1))
+    report = dict(sources=[s[2] for s in sheets])
     scaler = StandardScaler()
     features = scaler.fit_transform(x)
     model = MLPClassifier(hidden_layer_sizes=LAYERS[1:-1], activation='relu', batch_size=128,

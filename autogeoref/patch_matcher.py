@@ -4,14 +4,14 @@ from pathlib import Path
 import numpy as np
 from scipy.special import softmax
 
-WEIGHTS = Path(__file__).resolve().parents[1] / 'data/models/legend_match_v1.npz'
-LAYERS = (15, 24, 12, 1)
+WEIGHTS = Path(__file__).resolve().parents[1] / 'data/models/legend_match_v2.npz'
+LAYERS = (25, 40, 16, 1)
 
 
 def descriptor(features):
     """Median Lab, interquartile spread, directional ink and paper highlights."""
     lo, mid, hi = np.split(features[:, :9], 3, axis=1)
-    return np.column_stack((mid, hi-lo, features[:, 9:15], hi))
+    return np.column_stack((mid, hi-lo, features[:, 9:], hi))
 
 
 def differences(a, b):

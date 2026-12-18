@@ -229,7 +229,10 @@ def prepare_legend(path, image, identity, options, profile_path, root, *, detect
         if profile_path:
             method = 'supplied_legend_profile'
         else:
-            profile_path = matching_file(sorted((root / 'profiles').glob('*.json')), identity['image_sha256'], lambda d: d['source']['image_sha256'] if d.get('entries') else None)
+            profiles = sorted((root / 'profiles').glob('*.json'))
+            if detect:
+                profiles.extend(sorted((root / 'profiles/v3').glob('*.json')))
+            profile_path = matching_file(profiles, identity['image_sha256'], lambda d: d['source']['image_sha256'] if d.get('entries') else None)
             method = 'exact_scan_legend_profile'
         if profile_path:
             profile = read_json(profile_path)
@@ -329,12 +332,13 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
                   description_fa='نیازمند بازبینی', color_hex='#b0aca5', color_rgb=[176, 172, 165])
     needs_review = False
     if audit:
-        (predictions, strength, margin), report = audit
-        report.update(strong_disagreements=0, tie_breaks=0)
+        (predictions, strength, margin, consistent), report = audit
+        report.update(strong_disagreements=0, tie_breaks=0, texture_confirmations=0)
+    calibrated = audit and report.get('calibrated_classes')
     for i, uid in enumerate(geology.unit_id):
         votes = observations.get(i, set())
         best = best_units[i] if best_units is not None else uid
-        if distances and distances[best][i] <= 5 and distances[best][i] + 3 < distances[uid][i]:
+        if not calibrated and distances and distances[best][i] <= 5 and distances[best][i] + 3 < distances[uid][i]:
             uid = best
         patterned = set()
         for k, matches in (motifs or {}).items():
@@ -368,8 +372,10 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
         else:
             if distances:
                 primary = distances[uid][i]
-                if not np.isfinite(primary) or primary > 15:
+                limit = min(15, 9 + entry.get('tolerance_de00', 6)) if audit else 15
+                if not np.isfinite(primary) or primary > limit:
                     status = 'poor_color_match'
+                    family.add(best)
                 elif primary > 2:
                     # Restrict near ties to plausible fills, including repeated
                     # shades measured on this sheet.
@@ -388,6 +394,16 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
         candidates = None
         if audit:
             proposed = int(predictions[i])
+            if (calibrated and status == 'legend_match' and not entry.get('calibration_boxes')
+                    and (proposed != uid or strength[i] < .55)):
+                status = 'unconfirmed_swatch'
+                family.add(best)
+                if strength[i] > 0:
+                    family.add(proposed)
+            if (calibrated and status == 'similar_swatches' and proposed == uid
+                    and consistent[i] and margin[i] >= .2):
+                status = 'texture_consensus'
+                report['texture_confirmations'] += 1
             if strength[i] >= .60 and margin[i] >= .30 and proposed != entry['unit_id']:
                 report['strong_disagreements'] += 1
                 # Preserve observed labels and distinctive motifs. Only choose
@@ -399,7 +415,7 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
                 elif status == 'legend_match':
                     status = 'model_disagreement'
                 family.add(proposed)
-        if status in ('conflicting_codes', 'poor_color_match', 'similar_swatches', 'model_disagreement'):
+        if status in ('conflicting_codes', 'poor_color_match', 'similar_swatches', 'model_disagreement', 'unconfirmed_swatch'):
             if audit:
                 family.add(entry['unit_id'])
             else:
@@ -550,6 +566,7 @@ def previews(folder, frame, rgb, transform, entries):
                       'candidates': row.candidates if isinstance(row.candidates, str) else None, 'rings': rings})
     used = set(frame.unit_id)
     units = [{'id': e['unit_id'], 'code': e.get('code_raw') or e['unit_key'], 'color': e['color_hex'],
+              'tolerance': e.get('tolerance_de00'),
               'name': e.get('description_fa') or e.get('description_en') or ''}
              for e in entries if e['unit_id'] in used]
     with (folder / 'review.json').open('w', encoding='utf-8') as stream:
@@ -576,7 +593,8 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         detect = None
         report = None
         if version == 3:
-            from autogeoref.legend_audit import adapt_fills, clear_fragments, learn_legend, score_interiors
+            from autogeoref.legend_audit import (adapt_fills, calibrate_legend, clear_fragments,
+                                                 learn_legend, reconcile_narrow_contacts, score_interiors)
             from autogeoref.swatch_detection import detect_legend, legend_preview
             cv2.setNumThreads(2)
             print('بررسی نمونه‌های رنگی راهنما', flush=True)
@@ -584,6 +602,7 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         profile, method = prepare_legend(path, image, identity, options, profile, root, detect=detect)
         rgb, valid, transform, crs = read_work_grid(folder / 'map_georeferenced.tif', work_side)
         detected = version == 3 and profile.get('detected_swatches') is True
+        calibrated_classes = 0
         if profile['entries']:
             if context is not None:
                 corners = np.array([context.corners[k] for k in ('TL', 'TR', 'BR', 'BL')])
@@ -591,20 +610,31 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
             else:
                 scale = rgb.shape[1] / image.width
             calibrated = adapt_fills(rgb, valid, profile['entries']) if detected else 0
-            measure_legend_textures(image, profile['entries'], scale)
+            if version == 3:
+                calibrated_classes = calibrate_legend(image, profile['entries'])
+            if not calibrated_classes:
+                measure_legend_textures(image, profile['entries'], scale)
             if version == 3:
                 print(f'آموزش مدل محلی با {len(profile["entries"])} نمونهٔ راهنما', flush=True)
                 legend_preview(image, profile['entries'], folder / 'swatches.png')
                 model, report = learn_legend(image, profile['entries'], scale)
                 report['adjusted_fills'] = calibrated
+                report['calibrated_classes'] = calibrated_classes
         paper = remove_annotation_ink(rgb, profile, context, transform, audit=report)
         textures = print_texture(paper) if any(e.get('distinctive_texture') for e in profile['entries']) else None
         del image
         print('ردیابی تماس‌ها و تطبیق رنگ داخل ناحیه‌ها', flush=True)
+        # Existing caption-calibrated profiles compare replicated ink in
+        # uncompressed Lab. Preserve their distance scale and motif rules.
+        has_captions = bool(profile.get('printed_codes') or profile.get('map_code_controls'))
+        adaptive = version == 3 and (not has_captions or bool(calibrated_classes))
         labels, entries, segmentation, lab = trace_units(
-            paper, profile['entries'], None if valid.all() else valid, textures, detected=detected)
+            paper, profile['entries'], None if valid.all() else valid, textures, detected=detected,
+            learner=(model, rgb) if adaptive else None, adaptive=adaptive)
         if version == 3:
             segmentation['contact_fragments_removed'] = clear_fragments(labels, lab)
+            if calibrated_classes:
+                segmentation['narrow_contacts_reconciled'] = reconcile_narrow_contacts(labels, lab, rgb, model)
         for e in entries:
             e['color_hex'] = '#%02x%02x%02x' % tuple(e['color_rgb'])
         frame, face_ids = vector_faces(labels, transform, crs, return_ids=True)
@@ -615,7 +645,7 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         audit = None
         if version == 3:
             print('ارزیابی رنگ و بافت با شبکهٔ عصبی و مدل راهنمای همین نقشه', flush=True)
-            audit = score_interiors(model, paper, face_ids, report), report
+            audit = score_interiors(model, rgb if calibrated_classes else paper, face_ids, report), report
         frame = assign_attributes(frame, entries, profile, context, method, face_colors, motifs, plain, audit=audit)
         frame = join_matching_faces(frame)
         del textures, face_ids, labels, paper

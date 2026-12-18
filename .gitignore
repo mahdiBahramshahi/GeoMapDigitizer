@@ -15,11 +15,16 @@ __pycache__/
 /data/models/*
 !/data/models/legend_match_v1.json
 !/data/models/legend_match_v1.npz
+!/data/models/legend_match_v2.json
+!/data/models/legend_match_v2.npz
 /tests/fixtures/
 /profiles/*
 !/profiles/asmari.json
 !/profiles/shiraz.json
 !/profiles/shiraz_validation.json
+!/profiles/v3/
+/profiles/v3/*
+!/profiles/v3/baghat.json
 !/profiles/georeference/
 /profiles/georeference/*
 !/profiles/georeference/asmari.json

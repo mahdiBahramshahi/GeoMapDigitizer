@@ -7,8 +7,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 from sklearn.ensemble import ExtraTreesClassifier
+from skimage.color import deltaE_ciede2000
 
-from .patch_matcher import WEIGHTS, PatchMatcher, descriptor
+from .patch_matcher import LAYERS, WEIGHTS, PatchMatcher, descriptor
 
 
 @dataclass
@@ -16,10 +17,15 @@ class SheetModel:
     trees: ExtraTreesClassifier
     network: PatchMatcher
     references: np.ndarray
+    calibrated: bool
+
+    @property
+    def window(self):
+        return 17 if self.calibrated else 9
 
     def votes(self, features):
         tree = self.trees.predict_proba(features)
-        neural = self.network.predict(descriptor(features), self.references)
+        neural = self.network.predict(descriptor(features[:, :LAYERS[0]]), self.references)
         # Keep the sheet-specific vote primary, particularly when a rare
         # texture was absent from the external training sheet.
         return .65*tree + .35*neural, tree
@@ -32,40 +38,158 @@ def _features(pixels):
                        cv2.COLOR_RGB2LAB).reshape(-1, 9, 9, 3)
     tones = np.percentile(lab, [25, 50, 75], axis=(1, 2))
     texture = [np.abs(np.diff(lab, axis=axis)).mean(axis=(1, 2)) for axis in (1, 2)]
+    # Relative contrast at several lags distinguishes dots from stripes
+    # even when both were printed on the same paper with the same ink.
+    light = lab[..., 0]
+    norm = np.maximum(2., tones[2, :, 0]-tones[0, :, 0])
+    for lag in (1, 2, 3, 5):
+        for plane in (light, light.transpose(0, 2, 1)):
+            texture.append(np.abs(plane[:, lag:]-plane[:, :-lag]).mean(axis=(1, 2))/norm)
+    for plane in (light, light[:, :, ::-1]):
+        texture.append(np.abs(plane[:, 2:, 2:]-plane[:, :-2, :-2]).mean(axis=(1, 2))/norm)
     return np.column_stack([*tones, *texture]).astype(np.float32)
 
 
-def _windows(rgb):
-    padded = np.pad(rgb, ((4, 4), (4, 4), (0, 0)), mode='edge')
-    return np.lib.stride_tricks.sliding_window_view(padded, (9, 9), axis=(0, 1)).transpose(0, 1, 3, 4, 2)
+def _windows(rgb, size=9):
+    pad = size//2
+    padded = np.pad(rgb, ((pad, pad), (pad, pad), (0, 0)), mode='reflect')
+    return np.lib.stride_tricks.sliding_window_view(padded, (size, size), axis=(0, 1)).transpose(0, 1, 3, 4, 2)
+
+
+def _sheet_features(patches):
+    if patches.shape[1] == 9:
+        return _features(patches)
+    # Compare repeated ink at larger offsets, independently of base tone.
+    # Remove low frequency shading and clip contrast so a road crossing
+    # the patch cannot dominate the finer periodic screen.
+    core = _features(patches[:, 4:-4, 4:-4])
+    gray = cv2.cvtColor(patches.reshape(-1, 17, 3).astype(np.uint8),
+                        cv2.COLOR_RGB2GRAY).reshape(-1, 17, 17).astype(np.float32)
+    signal = gray - ndimage.uniform_filter(gray, (1, 5, 5))
+    spread = np.maximum(3, np.mean(np.abs(signal), axis=(1, 2), keepdims=True))
+    signal = np.clip(signal/spread, -2, 2)
+    texture = [spread.ravel()]
+    for plane in (signal, signal.transpose(0, 2, 1)):
+        for lag in (1, 2, 3, 4, 5, 6, 7, 8, 9):
+            texture.append((plane[:, lag:]*plane[:, :-lag]).mean(axis=(1, 2)))
+    for plane in (signal, signal[:, :, ::-1]):
+        for dy, dx in ((1, 1), (2, 2), (3, 3), (3, 5), (5, 3), (4, 4), (5, 5)):
+            texture.append((plane[:, dy:, dx:]*plane[:, :-dy, :-dx]).mean(axis=(1, 2)))
+    return np.column_stack([core, *texture])
+
+
+def calibrate_legend(image, entries):
+    """Measure print variation in original scan pixels, never in output polygons."""
+    for e in entries:
+        boxes = e.get('calibration_boxes', [])
+        if not isinstance(boxes, list) or len(boxes) > 32:
+            raise ValueError('نمونه‌های کالیبراسیون راهنما معتبر نیستند.')
+        for box in boxes:
+            if (not isinstance(box, list) or len(box) != 4 or not all(type(v) is int for v in box)
+                    or not (0 <= box[0] < box[2] <= image.width and 0 <= box[1] < box[3] <= image.height)
+                    or max(box[2]-box[0], box[3]-box[1]) > 512):
+                raise ValueError('مختصات نمونهٔ کالیبراسیون معتبر نیست.')
+        if boxes:
+            fills = [np.median(np.asarray(image.crop(box)), axis=(0, 1)) for box in boxes]
+            e['swatch_rgb'] = e['color_rgb']
+            e['color_rgb'] = np.median(fills, axis=0).round().astype(int).tolist()
+            e['print_variants'] = np.rint(fills).astype(int).tolist()
+
+    palette = cv2.cvtColor(np.float32([[e['color_rgb'] for e in entries]])/255, cv2.COLOR_RGB2LAB)[0]
+    gaps = deltaE_ciede2000(palette[:, None], palette[None])
+    np.fill_diagonal(gaps, np.inf)
+    for e, anchor, row in zip(entries, palette, gaps):
+        samples = []
+        for patches in reference_patches(image, e, 1., 12):
+            samples.append(_features(patches)[:, 3:6])
+        noise = np.percentile(deltaE_ciede2000(np.concatenate(samples), anchor[None]), 80)
+        # A dead band for small ink/scan variations. Keep disjoint bands for
+        # close colors. At coincident colors the texture must break the tie.
+        radius = min(np.clip(noise+1., 2., 8.), .42*row.min())
+        e['tolerance_de00'] = round(float(radius), 3)
+    return sum(bool(e.get('calibration_boxes')) for e in entries)
+
+
+def reference_patches(image, entry, scale, limit, window=9):
+    """Sample interiors of verified prints without using location as a feature."""
+    for box in entry.get('calibration_boxes') or [entry['sample_bbox']]:
+        crop = image.crop(box)
+        size = tuple(max(9, min(512, round(d*scale))) for d in crop.size)
+        grid = _windows(np.asarray(crop.resize(size, Image.Resampling.LANCZOS)), window)
+        xs, ys = (np.linspace(4, n-5, min(limit, n-8), dtype=int) for n in size)
+        yield grid[np.ix_(ys, xs)].reshape(-1, window, window, 3)
 
 
 def learn_legend(image, entries, scale):
     features, targets, signatures = [], [], {}
+    calibrated = any(e.get('calibration_boxes') for e in entries)
+    window = 17 if calibrated else 9
     for e in entries:
         if e.get('spectral_parent'):
             continue
-        crop = image.crop(e['sample_bbox'])
-        size = tuple(max(9, min(512, round(d*scale))) for d in crop.size)
-        grid = _windows(np.asarray(crop.resize(size, Image.Resampling.LANCZOS)))
-        # Sample at most 32x32 reference locations even for user-drawn boxes.
-        sx, sy = (np.unique(np.linspace(4, n-5, min(32, n-8), dtype=int)) for n in size)
-        reference = grid[np.ix_(sy, sx)].reshape(-1, 9, 9, 3)
-        signatures[e['unit_id']] = np.median(descriptor(_features(reference)), axis=0)
-        xs, ys = (np.unique(np.linspace(4, n-5, 9, dtype=int)) for n in size)
-        patches = grid[np.ix_(ys, xs)].reshape(-1, 9, 9, 3)
+        references = [np.median(descriptor(_features(p)), axis=0)
+                      for p in reference_patches(image, e, scale, 24)]
+        signatures[e['unit_id']] = np.median(references, axis=0)
+        patches = np.concatenate(list(reference_patches(image, e, scale, 10, window)))
         for gain in (.965, 1., 1.035):
-            features.append(_features(np.clip(patches*gain, 0, 255)))
+            features.append(_sheet_features(np.clip(patches*gain, 0, 255)))
             targets.extend([e['unit_id']] * len(patches))
-    model = ExtraTreesClassifier(n_estimators=64, max_depth=16, min_samples_leaf=2,
+        if calibrated:
+            # Rectification resamples the scan at fractional pixel offsets.
+            for dx, dy in ((.5, 0), (0, .5), (.5, .5), (.25, .25)):
+                blend = patches.astype(np.float32)
+                blend = (1-dx)*blend + dx*np.roll(blend, 1, axis=2)
+                blend = (1-dy)*blend + dy*np.roll(blend, 1, axis=1)
+                # Replicate the first valid line instead of wrapping a seam.
+                blend[:, 0] = blend[:, 1]
+                blend[:, :, 0] = blend[:, :, 1]
+                features.append(_sheet_features(blend))
+                targets.extend([e['unit_id']] * len(blend))
+    model = ExtraTreesClassifier(n_estimators=96, max_depth=20, min_samples_leaf=2,
                                  class_weight='balanced', random_state=42, n_jobs=1)
     model.fit(np.concatenate(features), targets)
-    sheet = SheetModel(model, PatchMatcher(), np.stack([signatures[k] for k in model.classes_]))
+    sheet = SheetModel(model, PatchMatcher(), np.stack([signatures[k] for k in model.classes_]), calibrated)
     return sheet, dict(model='ExtraTreesClassifier + MLP', trees=model.n_estimators,
                        network=WEIGHTS.stem, network_weight=.35,
                        weights_sha256=hashlib.sha256(WEIGHTS.read_bytes()).hexdigest(),
-                       training_patches=len(targets), trained_classes=len(model.classes_),
+                       training_patches=len(targets), trained_classes=len(model.classes_), tree_window=window,
                        scope='Combined interior votes before dissolving. Not calibrated accuracy.')
+
+
+def score_basins(model, rgb, basins, edge, entries, costs):
+    """Use local texture before the boundary optimizer can erase similar units."""
+    windows = _windows(rgb, model.window)
+    # Keep one quiet location per basin plus a sparse uniform sample.
+    # Only use information inside this sheet, irrespective of class order.
+    calibrated = model.calibrated
+    step = max(5 if calibrated else 9, max(basins.shape)//500)
+    peaks = np.array(ndimage.minimum_position(edge, basins, np.arange(1, len(costs))))
+    y, x = np.where(edge[::step, ::step] < 13)
+    points = np.vstack((peaks, np.column_stack((y, x))*step))
+    totals = np.zeros_like(costs)
+    order = model.trees.classes_.searchsorted([e['unit_id'] for e in entries])
+    for start in range(0, len(points), 2048):
+        xy = tuple(points[start:start+2048].T)
+        features = _sheet_features(windows[xy])
+        tree = model.trees.predict_proba(features)
+        np.add.at(totals, basins[xy], tree[:, order])
+    totals /= np.maximum(1, totals.sum(axis=1, keepdims=True))
+    # A distant unit cannot win on texture alone. Weak votes matter less
+    # than a stable contact shared with a well-supported neighbor.
+    best = costs.min(axis=1, keepdims=True)
+    allowed = (costs <= best+(9 if calibrated else 3)) & (costs <= 16)
+    totals[~allowed] = 0
+    if calibrated:
+        # A unit on the printed key is not necessarily exposed on this
+        # sheet. When a measured print is also plausible, require local
+        # texture support before choosing a swatch-only interpretation.
+        measured = np.array([bool(e.get('calibration_boxes')) for e in entries])
+        supported = np.any(allowed[:, measured], axis=1)
+        for i in np.flatnonzero(~measured):
+            weak = supported & (totals[:, i] < .4)
+            costs[weak, i] += 6
+    costs -= (28 if calibrated else 5)*totals
+    return len(points)
 
 
 def score_interiors(model, rgb, ids, report):
@@ -77,25 +201,36 @@ def score_interiors(model, rgb, ids, report):
     core = (cv2.dilate(values, brush) == cv2.erode(values, brush)) & (ids != 0)
     depth = cv2.distanceTransform(core.astype(np.uint8), cv2.DIST_C, 3)
     peaks = np.array(ndimage.maximum_position(depth, labels=ids, index=np.arange(1, n+1)))
-    peaks = peaks[depth[tuple(peaks.T)] >= 4]
-    y, x = np.where(depth[5::11, 5::11] >= 4)
-    points = np.vstack((peaks, np.column_stack((y, x))*11+5))
+    radius = model.window//2
+    stride = max(11, model.window)
+    peaks = peaks[depth[tuple(peaks.T)] >= radius]
+    y, x = np.where(depth[stride//2::stride, stride//2::stride] >= radius)
+    grid = np.column_stack((y, x))*stride+stride//2
+    if model.calibrated:
+        # Count independent patches. Do not double-count the deepest point
+        # when this face already has a representative in the regular grid.
+        peaks = peaks[~np.isin(ids[tuple(peaks.T)], ids[tuple(grid.T)])]
+    points = np.vstack((peaks, grid))
     totals = np.zeros((n, len(model.trees.classes_)), dtype=np.float32)
     trees_only = np.zeros_like(totals)
-    windows = _windows(rgb)
+    agreement = np.zeros_like(totals)
+    windows = _windows(rgb, model.window)
     for start in range(0, len(points), 2048):
         xy = tuple(points[start:start+2048].T)
-        votes, tree = model.votes(_features(windows[xy]))
+        votes, tree = model.votes(_sheet_features(windows[xy]))
         np.add.at(trees_only, ids[xy]-1, tree)
         np.add.at(totals, ids[xy]-1, votes)
-    counts = totals.sum(axis=1)
+        winner = votes.argmax(axis=1)
+        np.add.at(agreement, (ids[xy]-1, winner), winner == tree.argmax(axis=1))
+    counts = np.bincount(ids[tuple(points.T)], minlength=n+1)[1:]
     totals /= np.maximum(counts[:, None], 1)
     first = totals.max(axis=1)
     second = np.partition(totals, -2, axis=1)[:, -2] if totals.shape[1] > 1 else np.zeros(n)
     report.update(faces=n, evaluated_faces=int((counts > 0).sum()), interior_patches=len(points))
     winners = totals.argmax(axis=1)
     report['changed_face_votes'] = int(np.count_nonzero(winners != trees_only.argmax(axis=1)))
-    return model.trees.classes_[winners], first, first-second
+    consistent = (counts >= 8) & (agreement[np.arange(n), winners] >= .8*counts)
+    return model.trees.classes_[winners], first, first-second, consistent
 
 
 def glyph_mask(rgb):
@@ -158,8 +293,6 @@ def _glyph_rows(strokes, signal=None):
 
 def adapt_fills(rgb, valid, entries):
     """Estimate scan drift from flat map interiors, anchored to each swatch."""
-    from skimage.color import deltaE_ciede2000
-
     # Ignore high-contrast contacts and invalid margins. A bounded sample
     # keeps fitting independent of page resolution.
     step = max(5, max(valid.shape)//180)
@@ -176,6 +309,8 @@ def adapt_fills(rgb, valid, entries):
     anchors = np.float32([e['color_rgb'] for e in entries])
     colors = anchors.copy()
     reference = cv2.cvtColor(anchors[None]/255, cv2.COLOR_RGB2LAB)[0]
+    gaps = deltaE_ciede2000(reference[:, None], reference[None])
+    np.fill_diagonal(gaps, np.inf)
     for _ in range(3):
         current = cv2.cvtColor(colors[None]/255, cv2.COLOR_RGB2LAB)[0]
         distances = np.stack([deltaE_ciede2000(samples, c[None]) for c in current])
@@ -187,12 +322,76 @@ def adapt_fills(rgb, valid, entries):
             median = np.median(data[selected], axis=0).astype(np.float32)
             lab = cv2.cvtColor(median[None, None]/255, cv2.COLOR_RGB2LAB)[0, 0]
             drift = deltaE_ciede2000(reference, lab[None])
-            if drift.argmin() == k and drift[k] <= 15:
+            # A common print cast can move both swatches farther than their
+            # separation. Permit drift away from peers, never into a peer.
+            separation = deltaE_ciede2000(current, lab[None])
+            separation[k] = np.inf
+            if (drift.argmin() == k and drift[k] <= 15 and gaps[k].min() > 0
+                    and np.all(separation >= np.minimum(.58*gaps[k], 15))):
                 colors[k] = .15*anchors[k] + .85*median
     for e, value in zip(entries, colors):
         e['swatch_rgb'] = e['color_rgb']
         e['color_rgb'] = value.round().astype(int).tolist()
     return sum(e['swatch_rgb'] != e['color_rgb'] for e in entries)
+
+
+def reconcile_narrow_contacts(labels, lab, rgb, model):
+    """Recheck strips too narrow for the full texture window with the 9px MLP."""
+    from skimage.measure import label
+
+    components = label(labels, connectivity=1)
+    sizes = np.bincount(components.ravel())
+    windows = ndimage.find_objects(components)
+    patches = _windows(rgb)
+    brush = np.ones((3, 3), np.uint8)
+    changes = []
+    for i, (rows, cols) in enumerate(windows, 1):
+        if sizes[i] < 81 or min(rows.stop-rows.start, cols.stop-cols.start) < 9:
+            continue
+        region = np.s_[max(0, rows.start-1):rows.stop+1, max(0, cols.start-1):cols.stop+1]
+        inside = (components[region] == i).astype(np.uint8)
+        depth = cv2.distanceTransform(inside, cv2.DIST_C, 3)
+        if depth.max() > model.window//2:
+            continue
+        y, x = np.where(depth >= 5)
+        if len(y) < 16:
+            continue
+        rim = cv2.dilate(inside, brush) > inside
+        adjacent = components[region][rim]
+        if not len(adjacent):
+            continue
+        neighbor = np.bincount(adjacent).argmax()
+        if (not neighbor or sizes[neighbor] < 3*sizes[i]
+                or np.count_nonzero(adjacent == neighbor) < .5*len(adjacent)):
+            continue
+        bank = components[region] == neighbor
+        unit = labels[region][bank][0]
+        original = labels[region][y[0], x[0]]
+        if unit == original:
+            continue
+        sample = np.linspace(0, len(y)-1, min(len(y), 96), dtype=int)
+        features = _features(patches[region][y[sample], x[sample]])
+        votes = model.network.predict(descriptor(features), model.references)
+        winner = model.trees.classes_.searchsorted(unit)
+        if (votes[:, winner].mean() < .4 or (votes.argmax(axis=1) == winner).mean() < .65):
+            continue
+        # Compare actual paper on both banks. Preserve a thin bed when the
+        # source supports a color step, even if its texture vote is weak.
+        local = cv2.dilate(inside, np.ones((11, 11), np.uint8)).astype(bool) & bank
+        tones = lab[region]
+        pair = np.array([np.median(tones[local], axis=0), np.median(tones[inside > 0], axis=0)])
+        pair = pair * [100/255, 1, 1] - [0, 128, 128]
+        if np.linalg.norm(pair[0]-pair[1]) > 6:
+            continue
+        refs = model.references[model.trees.classes_.searchsorted([unit, original]), :3]
+        error = deltaE_ciede2000(pair[:, None], refs[None])
+        if (error.diagonal()+.5 < error[::-1].diagonal()).all():
+            continue
+        changes.append((i, unit))
+    for i, unit in changes:
+        region = windows[i-1]
+        labels[region][components[region] == i] = unit
+    return len(changes)
 
 
 def clear_fragments(labels, lab):
