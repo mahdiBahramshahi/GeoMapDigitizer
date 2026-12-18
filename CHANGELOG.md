@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Calibrate V3 tolerances per swatch, preserve close color boundaries and filter small heading fragments in legend columns.
+- Include the Baghat calibration profile and second-generation patch matcher trained on Shiraz and Baghat.
+- Document all three workflows in Persian and add a reproducible synthetic map with V3 output previews.
 - Add the V3 legend-constrained workflow with local neural weights, training script and per-sheet tree votes.
 - Detect printed swatches, suppress text fragments and keep uncertain polygons within the legend classes.
 - Add a macOS launcher, queued processing, an in-browser quality summary and editable detected legends.
