@@ -53,12 +53,39 @@ def local_corners(image):
     """Use ink/colour density only to locate search windows for actual corner OCR."""
     overview = image.copy()
     overview.thumbnail((900, 900))
-    hsv = cv2.cvtColor(np.asarray(overview), cv2.COLOR_RGB2HSV)
-    colored = cv2.morphologyEx((hsv[:, :, 1] > 28).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((21, 21), np.uint8))
-    contours, _ = cv2.findContours(colored, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not contours:
+    rgb = np.asarray(overview)
+    colored = (cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[:, :, 1] > 28).astype(np.uint8)
+    # Too much closing joins the cross sections and scale bar to the map.
+    # Too little misses a pale formation. Rank the largest component at
+    # each scale by rectangularity, retaining a small preference for area.
+    candidates = []
+    for size in (3, 7, 11, 15, 21):
+        mask = cv2.morphologyEx(colored, cv2.MORPH_CLOSE, np.ones((size, size), np.uint8))
+        contours = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+        if not contours:
+            continue
+        contour = max(contours, key=cv2.contourArea)
+        x, y, w, h = cv2.boundingRect(contour)
+        area = cv2.contourArea(contour)
+        score = area/(w*h) + .2*area/(overview.width*overview.height)
+        if not x or not y or x+w == overview.width or y+h == overview.height:
+            score -= .08
+        candidates.append((score, (x, y, w, h)))
+    if not candidates:
         raise FrameValidationError('قاب نقشه پیدا نشد.')
-    x, y, w, h = cv2.boundingRect(max(contours, key=cv2.contourArea))
+    score, (x, y, w, h) = max(candidates)
+    if score < .95:
+        # A low-saturation salt flat or floodplain may extend beyond the
+        # colored component. Accept a faint outer box only if it encloses
+        # the same component, without jumping across the layout.
+        ink = (rgb.min(axis=2) < 246).astype(np.uint8)
+        contours = cv2.findContours(ink, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)[0]
+        for contour in sorted(contours, key=cv2.contourArea, reverse=True):
+            l, t, a, b = cv2.boundingRect(contour)
+            if (l <= x and t <= y and l+a >= x+w-2 and t+b >= y+h-2
+                    and a < 1.3*w and b < 1.4*h and cv2.contourArea(contour) > .89*a*b):
+                x, y, w, h = l, t, a, b
+                break
     sx, sy = image.width / overview.width, image.height / overview.height
     return {key: (int(a * sx), int(b * sy)) for key, (a, b) in zip(('TL', 'TR', 'BR', 'BL'),
             [(x, y), (x+w-1, y), (x+w-1, y+h-1), (x, y+h-1)])}
@@ -202,6 +229,10 @@ def measure_legend_textures(image, entries, scale):
         limits = []
         for k, floor in enumerate([.0035, .003, 2., 2.]):
             signal = signatures[i][k]
+            if ('sample_median_rgb' in entry and k < 2 and
+                    signal * np.prod(swatches[i].shape[:2]) < 3):
+                # One counter in a printed code is not a recurring motif.
+                continue
             if signal > floor and signal > 3 * max(signatures[j][k] for j in peers):
                 limits.append([k, max(floor*.65, signal*(.25 if k >= 2 else .5))])
         if limits:
@@ -244,6 +275,9 @@ def prepare_legend(path, image, identity, options, profile_path, root, *, detect
     profile = checked_profile(profile, path)
     colors, _ = source_palette(image, profile['entries'])
     for e, c in zip(profile['entries'], colors):
+        # Derived from the current scan. Discard values copied from a
+        # previous legend.json, including ones from an edited class list.
+        e.pop('sample_median_rgb', None)
         e['color_rgb'] = c.tolist()
     profile['print_controls'] = calibrate_printed_fills(image, profile['entries'], profile.get('printed_codes', []))
     return profile, method
@@ -400,7 +434,7 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
                 family.add(best)
                 if strength[i] > 0:
                     family.add(proposed)
-            if (calibrated and status == 'similar_swatches' and proposed == uid
+            if ((calibrated or report.get('print_alignment')) and status == 'similar_swatches' and proposed == uid
                     and consistent[i] and margin[i] >= .2):
                 status = 'texture_consensus'
                 report['texture_confirmations'] += 1
@@ -609,7 +643,16 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
                 scale = rgb.shape[1] / np.linalg.norm(corners[1]-corners[0])
             else:
                 scale = rgb.shape[1] / image.width
-            calibrated = adapt_fills(rgb, valid, profile['entries']) if detected else 0
+            alignment = None
+            calibrated = 0
+            if detected:
+                from autogeoref.print_alignment import align_print
+                alignment = align_print(image, rgb, valid, profile['entries'])
+                if alignment:
+                    adapt_fills(rgb, valid, profile['entries'], residual=True)
+                    calibrated = sum(e['color_rgb'] != e['swatch_rgb'] for e in profile['entries'])
+                else:
+                    calibrated = adapt_fills(rgb, valid, profile['entries'])
             if version == 3:
                 calibrated_classes = calibrate_legend(image, profile['entries'])
             if not calibrated_classes:
@@ -619,6 +662,7 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
                 legend_preview(image, profile['entries'], folder / 'swatches.png')
                 model, report = learn_legend(image, profile['entries'], scale)
                 report['adjusted_fills'] = calibrated
+                report['print_alignment'] = alignment
                 report['calibrated_classes'] = calibrated_classes
         paper = remove_annotation_ink(rgb, profile, context, transform, audit=report)
         textures = print_texture(paper) if any(e.get('distinctive_texture') for e in profile['entries']) else None
@@ -632,7 +676,7 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
             paper, profile['entries'], None if valid.all() else valid, textures, detected=detected,
             learner=(model, rgb) if adaptive else None, adaptive=adaptive)
         if version == 3:
-            segmentation['contact_fragments_removed'] = clear_fragments(labels, lab)
+            segmentation['contact_fragments_removed'] = clear_fragments(labels, lab, entries if alignment else None)
             if calibrated_classes:
                 segmentation['narrow_contacts_reconciled'] = reconcile_narrow_contacts(labels, lab, rgb, model)
         for e in entries:
@@ -645,7 +689,7 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         audit = None
         if version == 3:
             print('ارزیابی رنگ و بافت با شبکهٔ عصبی و مدل راهنمای همین نقشه', flush=True)
-            audit = score_interiors(model, rgb if calibrated_classes else paper, face_ids, report), report
+            audit = score_interiors(model, rgb if calibrated_classes or alignment else paper, face_ids, report), report
         frame = assign_attributes(frame, entries, profile, context, method, face_colors, motifs, plain, audit=audit)
         frame = join_matching_faces(frame)
         del textures, face_ids, labels, paper

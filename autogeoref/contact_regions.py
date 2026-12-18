@@ -467,10 +467,12 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False, adap
     basins, lab, edge, fill = contact_basins(rgb, None if detected or calibrated else delta,
                                             guide=entries if adaptive else None, return_fill=True)
     del delta
-    if calibrated:
+    aligned = learner is not None and learner[0].screen is not None
+    if calibrated or aligned:
         # Compare like with like. Stroke removal is useful for watershed
         # markers but changes the median tone of densely hatched swatches.
-        lab = cv2.cvtColor(cv2.medianBlur(learner[1], 5), cv2.COLOR_RGB2LAB)
+        fill = cv2.medianBlur(learner[1], 5)
+        lab = cv2.cvtColor(fill, cv2.COLOR_RGB2LAB)
     precise = adaptive and not calibrated
     colors, sizes = basin_colors(basins, fill if precise else lab, rgb=precise)
     del fill
@@ -495,6 +497,14 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False, adap
         for i, ref in enumerate(reference - offset):
             perceptual = deltaE_ciede2000(centered, ref[None])
             costs[:, i] = perceptual if adaptive else .35 * costs[:, i] + .65 * perceptual
+        if aligned:
+            # The transfer is estimated in scanner RGB. Retain a smaller
+            # channel residual too, especially where perceptual distance
+            # compresses saturation differences between intense hues.
+            from scipy.spatial.distance import cdist
+            observed = 255*cv2.cvtColor(centered[None], cv2.COLOR_LAB2RGB)[0]
+            costs *= .75
+            costs += .25*cdist(observed, palette[0])/3
     for i, entry in enumerate(active):
         variants = entry.get('print_variants', [])
         if variants:
@@ -533,12 +543,12 @@ def trace_units(rgb, entries, valid=None, textures=None, *, detected=False, adap
     # no persistent edge tends to take the class across its longest border.
     # Strong edges and a distinctly better interior fill both resist a merge.
     pairs, penalties = adjacency(basins, edge)
-    if calibrated:
+    if calibrated or aligned:
         # A tiny hatch fragment inside a larger unit needs stronger
         # support than a distinct new fill on the opposite bank.
         a, b = pairs.T
         close = np.linalg.norm(colors[a]-colors[b], axis=1) < 12
-        penalties[close] *= 2.5
+        penalties[close] *= 2.5 if calibrated else 1.5
     neighbours = [[] for _ in sizes]
     for (a, b), weight in zip(pairs, penalties):
         neighbours[a].append((b, weight))

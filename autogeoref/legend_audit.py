@@ -18,6 +18,7 @@ class SheetModel:
     network: PatchMatcher
     references: np.ndarray
     calibrated: bool
+    screen: np.ndarray | None = None
 
     @property
     def window(self):
@@ -115,13 +116,19 @@ def reference_patches(image, entry, scale, limit, window=9):
     for box in entry.get('calibration_boxes') or [entry['sample_bbox']]:
         crop = image.crop(box)
         size = tuple(max(9, min(512, round(d*scale))) for d in crop.size)
-        grid = _windows(np.asarray(crop.resize(size, Image.Resampling.LANCZOS)), window)
+        patch = np.asarray(crop.resize(size, Image.Resampling.LANCZOS))
+        if 'sample_median_rgb' in entry and not entry.get('calibration_boxes'):
+            from .print_alignment import sample_paper
+            shift = np.asarray(entry['color_rgb']) - entry['sample_median_rgb']
+            patch = np.clip(sample_paper(patch) + shift, 0, 255).astype(np.uint8)
+        grid = _windows(patch, window)
         xs, ys = (np.linspace(4, n-5, min(limit, n-8), dtype=int) for n in size)
         yield grid[np.ix_(ys, xs)].reshape(-1, window, window, 3)
 
 
 def learn_legend(image, entries, scale):
     features, targets, signatures = [], [], {}
+    screens = {}
     calibrated = any(e.get('calibration_boxes') for e in entries)
     window = 17 if calibrated else 9
     for e in entries:
@@ -131,6 +138,9 @@ def learn_legend(image, entries, scale):
                       for p in reference_patches(image, e, scale, 24)]
         signatures[e['unit_id']] = np.median(references, axis=0)
         patches = np.concatenate(list(reference_patches(image, e, scale, 10, window)))
+        if window == 9 and 'sample_median_rgb' in e:
+            from .print_alignment import ink_signature
+            screens[e['unit_id']] = np.median(ink_signature(patches), axis=0)
         for gain in (.965, 1., 1.035):
             features.append(_sheet_features(np.clip(patches*gain, 0, 255)))
             targets.extend([e['unit_id']] * len(patches))
@@ -149,6 +159,8 @@ def learn_legend(image, entries, scale):
                                  class_weight='balanced', random_state=42, n_jobs=1)
     model.fit(np.concatenate(features), targets)
     sheet = SheetModel(model, PatchMatcher(), np.stack([signatures[k] for k in model.classes_]), calibrated)
+    if len(screens) == len(model.classes_):
+        sheet.screen = np.float32([screens[k] for k in model.classes_])
     return sheet, dict(model='ExtraTreesClassifier + MLP', trees=model.n_estimators,
                        network=WEIGHTS.stem, network_weight=.35,
                        weights_sha256=hashlib.sha256(WEIGHTS.read_bytes()).hexdigest(),
@@ -167,13 +179,27 @@ def score_basins(model, rgb, basins, edge, entries, costs):
     y, x = np.where(edge[::step, ::step] < 13)
     points = np.vstack((peaks, np.column_stack((y, x))*step))
     totals = np.zeros_like(costs)
+    if model.screen is not None:
+        from .print_alignment import ink_signature, screen_cost
+        signature = np.zeros((len(costs), model.screen.shape[1]), np.float32)
     order = model.trees.classes_.searchsorted([e['unit_id'] for e in entries])
     for start in range(0, len(points), 2048):
         xy = tuple(points[start:start+2048].T)
-        features = _sheet_features(windows[xy])
+        patches = windows[xy]
+        features = _sheet_features(patches)
+        if model.screen is not None:
+            np.add.at(signature, basins[xy], ink_signature(patches))
         tree = model.trees.predict_proba(features)
         np.add.at(totals, basins[xy], tree[:, order])
-    totals /= np.maximum(1, totals.sum(axis=1, keepdims=True))
+    counts = np.maximum(1, totals.sum(axis=1, keepdims=True))
+    totals /= counts
+    if model.screen is not None:
+        # A single patch may hit a road or a caption. Require a repeated
+        # texture before it can affect the decision for an entire region.
+        for start in range(0, len(costs), 2048):
+            batch = slice(start, start+2048)
+            activity = screen_cost(signature[batch]/counts[batch], model.screen[order])
+            costs[batch] += activity * np.clip((counts[batch]-1)/4, 0, 1)
     # A distant unit cannot win on texture alone. Weak votes matter less
     # than a stable contact shared with a well-supported neighbor.
     best = costs.min(axis=1, keepdims=True)
@@ -206,7 +232,7 @@ def score_interiors(model, rgb, ids, report):
     peaks = peaks[depth[tuple(peaks.T)] >= radius]
     y, x = np.where(depth[stride//2::stride, stride//2::stride] >= radius)
     grid = np.column_stack((y, x))*stride+stride//2
-    if model.calibrated:
+    if model.calibrated or model.screen is not None:
         # Count independent patches. Do not double-count the deepest point
         # when this face already has a representative in the regular grid.
         peaks = peaks[~np.isin(ids[tuple(peaks.T)], ids[tuple(grid.T)])]
@@ -291,7 +317,7 @@ def _glyph_rows(strokes, signal=None):
     return mask
 
 
-def adapt_fills(rgb, valid, entries):
+def adapt_fills(rgb, valid, entries, *, residual=False):
     """Estimate scan drift from flat map interiors, anchored to each swatch."""
     # Ignore high-contrast contacts and invalid margins. A bounded sample
     # keeps fitting independent of page resolution.
@@ -316,21 +342,27 @@ def adapt_fills(rgb, valid, entries):
         distances = np.stack([deltaE_ciede2000(samples, c[None]) for c in current])
         labels = distances.argmin(axis=0)
         for k in range(len(reference)):
-            selected = (labels == k) & (distances[k] < 18)
+            selected = (labels == k) & (distances[k] < (10 if residual else 18))
             if selected.sum() < 24:
                 continue
             median = np.median(data[selected], axis=0).astype(np.float32)
+            if residual and np.linalg.norm(median-anchors[k]) > 24:
+                continue
             lab = cv2.cvtColor(median[None, None]/255, cv2.COLOR_RGB2LAB)[0, 0]
             drift = deltaE_ciede2000(reference, lab[None])
             # A common print cast can move both swatches farther than their
             # separation. Permit drift away from peers, never into a peer.
             separation = deltaE_ciede2000(current, lab[None])
             separation[k] = np.inf
-            if (drift.argmin() == k and drift[k] <= 15 and gaps[k].min() > 0
+            if (drift.argmin() == k and drift[k] <= (8 if residual else 15) and gaps[k].min() > 0
                     and np.all(separation >= np.minimum(.58*gaps[k], 15))):
                 colors[k] = .15*anchors[k] + .85*median
+    if residual:
+        from .print_alignment import preserve_separation
+        colors = preserve_separation(anchors, colors)
     for e, value in zip(entries, colors):
-        e['swatch_rgb'] = e['color_rgb']
+        if not residual:
+            e['swatch_rgb'] = e['color_rgb']
         e['color_rgb'] = value.round().astype(int).tolist()
     return sum(e['swatch_rgb'] != e['color_rgb'] for e in entries)
 
@@ -394,7 +426,7 @@ def reconcile_narrow_contacts(labels, lab, rgb, model):
     return len(changes)
 
 
-def clear_fragments(labels, lab):
+def clear_fragments(labels, lab, entries=None):
     """Remove sub-stroke slivers along contacts, keeping isolated outcrops."""
     from skimage.measure import label
 
@@ -402,8 +434,13 @@ def clear_fragments(labels, lab):
     sizes = np.bincount(components.ravel())
     windows = ndimage.find_objects(components)
     cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    if entries:
+        palette = np.zeros((max(e['unit_id'] for e in entries)+1, 3), np.float32)
+        colors = np.float32([[e['color_rgb'] for e in entries]])
+        palette[[e['unit_id'] for e in entries]] = cv2.cvtColor(colors/255, cv2.COLOR_RGB2LAB)[0]
     removed = 0
-    for i in np.flatnonzero((sizes > 0) & (sizes <= 9)):
+    limit = 81 if entries else 9
+    for i in np.flatnonzero((sizes > 0) & (sizes <= limit)):
         if not i:
             continue
         rows, cols = windows[i-1]
@@ -417,7 +454,7 @@ def clear_fragments(labels, lab):
             continue
         # A detached pixel is often a diagonal continuation of a real
         # boundary. Only merge into larger, directly adjacent regions.
-        candidates = others[sizes[others] > 9]
+        candidates = others[sizes[others] > max(9, sizes[i])]
         if not len(candidates):
             continue
         paper = lab[window]
@@ -428,6 +465,21 @@ def clear_fragments(labels, lab):
             difference = (np.median(paper[border], axis=0)-colors)*[100/255, 1, 1]
             options.append((np.linalg.norm(difference), -border.sum(), labels[window][border][0]))
         distance, _, unit = min(options)
+        if sizes[i] > 9:
+            # At a junction, ink blending can form a narrow third color.
+            # Preserve a bed with coherent interior support, even if tiny.
+            if distance > 10 or np.max(sizes[candidates]) < 4*sizes[i]:
+                continue
+            pixels = paper[inside].astype(np.float32)
+            pixels[:, 0] *= 100/255
+            pixels[:, 1:] -= 128
+            current = labels[window][inside][0]
+            own = np.linalg.norm(pixels - palette[current], axis=1)
+            other = np.linalg.norm(pixels - palette[unit], axis=1)
+            if np.count_nonzero(own+.5 < other) >= max(3, .2*sizes[i]):
+                continue
+            if np.median(other) > 10 or np.median(other)+1 >= np.median(own):
+                continue
         if distance <= 12 or (sizes[i] <= 3 and len(options) >= 2):
             labels[window][inside] = unit
             removed += 1

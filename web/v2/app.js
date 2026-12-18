@@ -323,11 +323,18 @@ async function poll(id) {
       const fidelity = quality.color_fidelity;
       el('colorReport').textContent = fidelity ?
         `میانهٔ اختلاف رنگ با اسکن ${fidelity.median_delta_e00.toLocaleString('fa', {maximumFractionDigits: 2})} است. عدد کمتر یعنی شباهت رنگ بیشتر.` : '';
+      if (Number.isFinite(fidelity?.fraction_above_10)) {
+        const share = fidelity.fraction_above_10.toLocaleString('fa', {style: 'percent', maximumFractionDigits: 1});
+        el('colorReport').textContent += ` اختلاف رنگ در ${share} از نمونه‌ها بیشتر از ۱۰ است. این شاخص فقط شباهت رنگ را می‌سنجد.`;
+      }
       el('status').textContent = `${number(quality.used_classes)} کلاس در نقشه از ${number(quality.legend_classes)} نمونهٔ راهنما`;
       const evaluator = model.network ? 'شبکهٔ عصبی و درخت‌های تصمیم' : 'مدل محلی ExtraTrees';
       el('modelReport').textContent = `${evaluator} داخل ${number(model.evaluated_faces)} محدوده از ${number(model.faces)} محدوده را پیش از ادغام بررسی ${model.network ? 'کردند' : 'کرد'}. `;
       if (quality.detected_swatches || quality.legend_method === 'detected_legend_swatches') {
         el('editLegend').hidden = false;
+        if (model.print_alignment?.length) {
+          el('modelReport').textContent += 'تغییر رنگ چاپ بین راهنما و نقشه با بخش‌های جداگانهٔ همین اسکن سنجیده و اعمال شد. ';
+        }
         el('modelReport').textContent += 'شناسه‌های L موقت‌اند. تصویر نمونه‌ها را با راهنمای اصلی مقایسه کنید.';
       } else if (model.calibrated_classes) {
         el('editLegend').hidden = false;

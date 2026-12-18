@@ -124,7 +124,14 @@ def recover_local_frame(image, seeds, output_dir, *, cached_labels=None):
     alternatives, labels, improved, all_pairs = {}, {}, {}, {}
     for name, point in seeds.items():
         print("Local coordinate recovery:", name, flush=True)
-        candidates = read_local_labels(image, point, output_dir, name)
+        # A seven-percent crop on a very large sheet includes neighbouring
+        # paragraphs and can exceed 25 megapixels after OCR upsampling.
+        # Try a local window first and retain the full search as fallback.
+        large_sheet = max(image.size) > 7200
+        if large_sheet:
+            candidates = read_local_labels(image, point, output_dir, name, search_fraction=.027)
+        else:
+            candidates = read_local_labels(image, point, output_dir, name)
         pairs = []
         for lon in [v for v in candidates if v["kind"] == "lon"]:
             for lat in [v for v in candidates if v["kind"] == "lat"]:
@@ -168,7 +175,8 @@ def recover_local_frame(image, seeds, output_dir, *, cached_labels=None):
         if not pairs:
             # A close-up avoids the index map/paragraphs confusing sparse OCR
             # when tiny, rotated labels are printed immediately at the corner.
-            tight = read_local_labels(image, point, Path(output_dir)/"tight", name, search_fraction=.03)
+            tight = read_local_labels(image, point, Path(output_dir)/"tight", name,
+                                      search_fraction=.07 if large_sheet else .03)
             for lon in [v for v in tight if v["kind"] == "lon"]:
                 for lat in [v for v in tight if v["kind"] == "lat"]:
                     lb, ab = lon["bbox"], lat["bbox"]
