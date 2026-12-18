@@ -10,9 +10,9 @@
 <header>
 <div>
 <h1>کارگاه دیجیت نقشه</h1>
-<small>نسخهٔ ۲ · ترسیم مرز سازندها</small>
+<small id="edition">نسخهٔ ۲ · ترسیم مرز سازندها</small>
 </div>
-<a href="/">نسخهٔ قبلی</a>
+<nav><a href="/">نسخهٔ اول</a> · <a id="switchVersion" href="/v3">نسخهٔ ۳ با مدل محلی</a></nav>
 </header>
 <main>
 <aside>
@@ -20,7 +20,8 @@
 <h2>نقشهٔ ورودی</h2>
 <label for="image">اسکن نقشه یا GeoTIFF</label>
 <input id="image" name="image" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff" required>
-<p class="hint">برای اسکن آسماری و شیراز، قاب و راهنمای ذخیره‌شده با خودِ فایل تطبیق داده می‌شود.</p>
+<button type="button" id="sample" hidden>امتحان با نقشهٔ میناب</button>
+<p id="methodHint" class="hint">برای اسکن آسماری و شیراز، قاب و راهنمای ذخیره‌شده با خودِ فایل تطبیق داده می‌شود.</p>
 <details id="framePanel">
 <summary>قاب و مختصات</summary>
 <p class="hint">چهار گوشهٔ قاب اصلی را از بالا چپ و در جهت ساعت‌گرد انتخاب کنید. اعداد چاپ‌شدهٔ اضلاع را در زیر وارد کنید.</p>
@@ -48,7 +49,7 @@
 </details>
 <details id="legendPanel">
 <summary>راهنما و نام سازندها</summary>
-<p class="hint">دو گوشهٔ مقابلِ قسمت رنگی هر خانهٔ راهنما را روی تصویر بزنید و کد سازند را وارد کنید. بدون راهنمای شناخته‌شده، واحدهای رنگی با شناسهٔ موقت ذخیره می‌شوند.</p>
+<p id="legendHint" class="hint">دو گوشهٔ مقابلِ قسمت رنگی هر خانهٔ راهنما را روی تصویر بزنید و کد سازند را وارد کنید. بدون راهنمای شناخته‌شده، واحدهای رنگی با شناسهٔ موقت ذخیره می‌شوند.</p>
 <label for="unitCode">کد روی راهنما</label>
 <input id="unitCode" dir="auto" placeholder="مثلاً Lbm">
 <label for="unitName">نام سازند (اختیاری)</label>
@@ -74,8 +75,17 @@
 </strong>
 <div id="results" hidden>
 <a class="download" id="archive">دریافت ZIP کامل</a>
+<button type="button" id="editLegend" hidden>اصلاح کلاس‌های راهنما</button>
+<a id="swatches" target="_blank" rel="noopener" hidden>تصویر نمونه‌های راهنما</a>
+<a id="legend" hidden>دریافت راهنمای JSON</a>
 <a id="quality" target="_blank" rel="noopener">گزارش هندسه</a>
 </div>
+<details id="evaluation" hidden>
+<summary>ارزیابی نقشه</summary>
+<p id="modelReport" class="hint"></p>
+<p id="geometryReport" class="hint"></p>
+<p id="colorReport" class="hint"></p>
+</details>
 <details id="layers" hidden>
 <summary>نمایش سازندها</summary>
 <div id="unitList">
@@ -117,6 +127,20 @@
 </div>
 </article>
 </main>
+<dialog id="guideEditor" aria-labelledby="guideTitle">
+<form id="guideForm">
+<div class="toolbar">
+<h2 id="guideTitle">اصلاح کلاس‌های راهنما</h2>
+<button id="closeGuide" type="button">انصراف</button>
+</div>
+<p class="hint">کدها را با راهنمای چاپی تطبیق دهید و تیک نمونه‌های اضافی را بردارید. نتیجهٔ قبلی حفظ می‌شود.</p>
+<div id="guideRows"></div>
+<label id="originalLabel" hidden>اسکن اصلی این اجرا
+<input type="file" id="originalFile" accept=".jpg,.jpeg,.png,.tif,.tiff"></label>
+<p id="guideError" class="err" role="alert"></p>
+<button type="submit" class="primary" id="rerun">اعمال و پردازش مجدد</button>
+</form>
+</dialog>
 <script src="/v2/app.js" defer>
 </script>
 </body>

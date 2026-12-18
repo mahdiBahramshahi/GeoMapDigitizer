@@ -385,10 +385,12 @@ def region_units(rgb, entries, valid=None, textures=None):
     return trace_units(rgb, entries, valid, textures)[:3]
 
 
-def trace_units(rgb, entries, valid=None, textures=None):
+def trace_units(rgb, entries, valid=None, textures=None, *, detected=False):
     """Return labels and the same ink-cleaned Lab grid for face measurements."""
     delta, candidate = palette_evidence(rgb, entries) if entries else (None, None)
-    basins, lab, edge = contact_basins(rgb, delta)
+    # A detected guide can miss a fill. Retain the underlying paper when
+    # ink detection would otherwise discard an unrepresented shade.
+    basins, lab, edge = contact_basins(rgb, None if detected else delta)
     del delta
     colors, sizes = basin_colors(basins, lab)
     if valid is not None:
@@ -400,7 +402,7 @@ def trace_units(rgb, entries, valid=None, textures=None):
     reference = cv2.cvtColor(palette, cv2.COLOR_RGB2LAB)[0].astype(np.float32)
     reference[:, 0] *= 100 / 255
     costs = np.linalg.norm(colors[:, None, :] - reference, axis=2)
-    if inferred:
+    if inferred or detected:
         # Center OpenCV's unsigned a/b channels before perceptual comparison.
         # Retain part of the uncompressed chroma distance on saturated paper.
         offset = np.float32([0, 128, 128])

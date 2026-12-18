@@ -10,7 +10,11 @@ __pycache__/
 .DS_Store
 *.sr.lock
 /outputs/
-/data/
+/data/*
+!/data/models/
+/data/models/*
+!/data/models/legend_match_v1.json
+!/data/models/legend_match_v1.npz
 /tests/fixtures/
 /profiles/*
 !/profiles/asmari.json
@@ -21,3 +25,5 @@ __pycache__/
 !/profiles/georeference/asmari.json
 !/profiles/georeference/shiraz.json
 *.log
+!/profiles/georeference/baghat.json
+!/profiles/georeference/eshtehard.json

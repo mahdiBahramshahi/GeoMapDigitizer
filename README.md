@@ -4,7 +4,7 @@
 
 Georeference scanned geological maps, classify units from map legends, and export reviewable polygons to GeoPackage, Shapefile, and QGIS.
 
-**v0.2.0 · Experimental · Python 3.11+ · Persian web interface**
+**V3 workspace · Experimental · Python 3.11+ · Persian web interface**
 [راهنمای فارسی](docs/WEB_GUIDE_FA.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Validation results](docs/VALIDATION.md)
 
 ## Run locally
@@ -17,15 +17,21 @@ cd GeoMapDigitizer
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-digital.txt
-python web_app.py --port 8772
+python web_app.py --port 8773 --open
 ```
 
-Open [the digitization workspace](http://127.0.0.1:8772/v2). The local workflow runs without an API key. For automatic corner reading, install Tesseract with English language data. You can also mark the four frame corners and enter their bounds and CRS manually.
+Open [the digitization workspace](http://127.0.0.1:8773/v3). The local workflow runs without an API key. For automatic corner reading, install Tesseract with English language data. You can also mark the four frame corners and enter their bounds and CRS manually.
 
 1. Upload a JPG, PNG or TIFF. Check the frame, coordinate system and extent. Automatic corner reading targets Iranian geographic map sheets.
-2. Select a color sample and enter a code for each geological unit, or provide a legend profile for the exact scan. Without a legend, colors receive temporary identifiers.
-3. Inspect the polygons against the scan. Check ambiguous areas marked `REVIEW` and compare the units with the printed legend before using the data.
+2. V3 looks for columns of swatches outside the map frame. Check temporary L codes against the printed legend. Edit codes or exclude spurious samples in the workspace and rerun. If detection fails, provide a complete set of manual samples or a profile for this scan.
+3. Inspect the polygons against the scan. Check ambiguous areas in the pending view and compare the units with the printed legend before using the data.
 4. Extract the full ZIP before opening the QGIS project. Keep the Shapefile sidecar files together.
+
+On macOS you can also double-click `Start AutoGeoref.command` after setup. The optional Minab demo requires your own `data/maps/minab.jpg`.
+
+## Local model
+
+V3 combines a small neural patch matcher with trees fitted to the current legend. The included weights in `data/models/legend_match_v1.npz` run on CPU. Optional retraining with `python train_v3.py` requires the original Shiraz scan at `data/maps/shiraz.jpg` matching the profile hash. The model uses augmented swatch patches and approximate labels near printed codes. Always check the detected legend and boundaries.
 
 ## Reviewing results
 
@@ -37,10 +43,11 @@ For a georeferenced GeoTIFF cropped to the map frame, try a first pass with temp
 
 ```bash
 python run_v2.py --map /path/to/sheet.tif --output outputs/first-pass
-python run_v2.py --help
+python run_v3.py --map /path/to/full-scan.jpg --output outputs/legend-pass
+python run_v3.py --help
 ```
 
-The classic workflow remains available through `run_map.py --help` and the [original interface](http://127.0.0.1:8772/). Some classic modes send image crops to a configured vision provider. See [.env.example](.env.example) and the [configuration guide](docs/WEB_GUIDE_FA.md).
+The classic workflow remains available through `run_map.py --help` and the [original interface](http://127.0.0.1:8773/). Some classic modes send image crops to a configured vision provider. See [.env.example](.env.example) and the [configuration guide](docs/WEB_GUIDE_FA.md).
 
 ## Data and validation
 
@@ -52,4 +59,4 @@ Geometry checks do not establish geological accuracy. A unit may be missing even
 
 ## راه‌اندازی فارسی
 
-پس از اجرای دستورهای نصب، [کارگاه دیجیت](http://127.0.0.1:8772/v2) را باز کنید. تصویر را بارگذاری کنید، قاب را بررسی کنید و برای هر واحد زمین‌شناسی نمونهٔ رنگ و کد بدهید. پیش از استفاده از خروجی، واحدهای راهنما و مرزها را با اسکن اصلی تطبیق دهید. [راهنمای گام‌به‌گام فارسی](docs/WEB_GUIDE_FA.md)
+پس از اجرای دستورهای نصب، [کارگاه دیجیت](http://127.0.0.1:8773/v3) را باز کنید. تصویر را بارگذاری کنید، قاب را بررسی کنید و نمونه‌های راهنمای شناسایی‌شده را با اسکن تطبیق دهید. پیش از استفاده از خروجی، واحدهای راهنما و مرزها را با اسکن اصلی تطبیق دهید. [راهنمای گام‌به‌گام فارسی](docs/WEB_GUIDE_FA.md)

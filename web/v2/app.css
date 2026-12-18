@@ -355,3 +355,24 @@ a {
 #scan.paper { visibility: hidden; }
 #sheet:has(.paper) { background: white; }
 #cancelPick { margin-top: 10px; }
+
+#guideEditor {
+  border:1px solid var(--line);
+  border-radius:10px;
+  color:var(--ink);
+  padding:20px;
+  width:min(520px,96vw)
+}
+#guideEditor::backdrop { background:#102f29a6 }
+#guideRows { max-height:48vh; overflow-y:auto }
+.guideRow {
+  border-bottom:1px solid var(--line);
+  display:grid;
+  grid-template-columns:24px 136px minmax(65px,1fr);
+  align-items:center;
+  gap:10px;
+  padding:8px 0
+}
+.guideRow input[type=checkbox] { width:20px; accent-color:var(--accent); margin:0 }
+.guideRow:has(:disabled) { opacity:.5 }
+.guideCrop { width:136px; height:64px; background-repeat:no-repeat }

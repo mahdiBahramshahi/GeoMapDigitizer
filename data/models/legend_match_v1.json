@@ -1,0 +1,18 @@
+{
+  "source_sha256": "79f54d1a6c7abd5b5f8679005fe34445a9431ef7f41c6b4feb59dfefcc8991cf",
+  "source": "shiraz.jpg",
+  "swatches": 37,
+  "augmented_patches": 9472,
+  "near_caption_patches": 1732,
+  "layers": [
+    15,
+    24,
+    12,
+    1
+  ],
+  "pairs": 44816,
+  "seed": 173,
+  "epochs": 44,
+  "parameters": 697,
+  "weights_sha256": "ec801c9a2ecbd857296f33204df414437587bb125d69e9d9b786277c752ccbb6"
+}

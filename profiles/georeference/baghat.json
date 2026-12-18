@@ -1,0 +1,126 @@
+{
+  "schema": "geocontext-1",
+  "image_path": "data/maps/baghat.jpg",
+  "image_size": [
+    4370,
+    3334
+  ],
+  "image_sha256": "8f4aecb5493c6a74651a6fb6f991856cc4f013b97e1d582cf2fe6574c275e8b7",
+  "corners": {
+    "TL": [
+      1284.0,
+      30.0
+    ],
+    "TR": [
+      3612.0,
+      34.0
+    ],
+    "BR": [
+      3611.0,
+      2686.0
+    ],
+    "BL": [
+      1269.0,
+      2681.0
+    ]
+  },
+  "bounds": {
+    "kind": "deg",
+    "west": 55.5,
+    "east": 56.0,
+    "north": 29.0,
+    "south": 28.5,
+    "pairs": {
+      "TL": [
+        55.5,
+        29.0
+      ],
+      "TR": [
+        56.0,
+        29.0
+      ],
+      "BR": [
+        56.0,
+        28.5
+      ],
+      "BL": [
+        55.5,
+        28.5
+      ]
+    }
+  },
+  "crs": "EPSG:4326",
+  "matrix": [
+    [
+      0.00022342019801734734,
+      0.00012720173866045284,
+      55.22391059295847
+    ],
+    [
+      4.7726992051957e-06,
+      -0.0001239606271021441,
+      29.00536974843693
+    ],
+    [
+      1.533309593572436e-07,
+      2.2700130444895196e-06,
+      1.0
+    ]
+  ],
+  "validation": "four_corner_coordinate_consistency",
+  "coordinate_evidence": {
+    "labels": {
+      "TL": {
+        "raw": {
+          "label_1": "55°30′",
+          "label_2": "29°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          1284,
+          30
+        ]
+      },
+      "TR": {
+        "raw": {
+          "label_1": "56°00′",
+          "label_2": "29°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          3612,
+          34
+        ]
+      },
+      "BR": {
+        "raw": {
+          "label_1": "56°00′",
+          "label_2": "28°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          3611,
+          2686
+        ]
+      },
+      "BL": {
+        "raw": {
+          "label_1": "55°30′",
+          "label_2": "28°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          1269,
+          2681
+        ]
+      }
+    },
+    "method": "Visual transcription of printed margins. Datum assumed WGS84."
+  },
+  "method": "projective_four_corners",
+  "pixel_convention": "corner indices + 0.5 = pixel centers"
+}

@@ -1,0 +1,126 @@
+{
+  "schema": "geocontext-1",
+  "image_path": "data/maps/eshtehard.jpg",
+  "image_size": [
+    3543,
+    2704
+  ],
+  "image_sha256": "f85d9b63aa55db894102f0fe8e8f2be05ee990f51830937c5b9f6d774df6c4e6",
+  "corners": {
+    "TL": [
+      1146.0,
+      138.0
+    ],
+    "TR": [
+      2890.0,
+      154.0
+    ],
+    "BR": [
+      2886.0,
+      2305.0
+    ],
+    "BL": [
+      1130.0,
+      2290.0
+    ]
+  },
+  "bounds": {
+    "kind": "deg",
+    "west": 50.0,
+    "east": 50.5,
+    "north": 36.0,
+    "south": 35.5,
+    "pairs": {
+      "TL": [
+        50.0,
+        36.0
+      ],
+      "TR": [
+        50.5,
+        36.0
+      ],
+      "BR": [
+        50.5,
+        35.5
+      ],
+      "BL": [
+        50.0,
+        35.5
+      ]
+    }
+  },
+  "crs": "EPSG:4326",
+  "matrix": [
+    [
+      0.0002703979395022416,
+      0.00016186276386659574,
+      49.67117365521476
+    ],
+    [
+      -9.484298245025206e-06,
+      -0.00011893408180953209,
+      36.029940195936256
+    ],
+    [
+      -3.230708013826342e-07,
+      3.194645391893792e-06,
+      1.0
+    ]
+  ],
+  "validation": "four_corner_coordinate_consistency",
+  "coordinate_evidence": {
+    "labels": {
+      "TL": {
+        "raw": {
+          "label_1": "50°00′",
+          "label_2": "36°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          1146,
+          138
+        ]
+      },
+      "TR": {
+        "raw": {
+          "label_1": "50°30′",
+          "label_2": "36°00′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          2890,
+          154
+        ]
+      },
+      "BR": {
+        "raw": {
+          "label_1": "50°30′",
+          "label_2": "35°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          2886,
+          2305
+        ]
+      },
+      "BL": {
+        "raw": {
+          "label_1": "50°00′",
+          "label_2": "35°30′",
+          "corner_near_center": true,
+          "labels_adjacent": true
+        },
+        "corner": [
+          1130,
+          2290
+        ]
+      }
+    },
+    "method": "Visual transcription of printed margins. Datum assumed WGS84."
+  },
+  "method": "projective_four_corners",
+  "pixel_convention": "corner indices + 0.5 = pixel centers"
+}

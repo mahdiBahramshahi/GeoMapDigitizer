@@ -213,7 +213,7 @@ def measure_legend_textures(image, entries, scale):
                     entry['hollow_pattern'] = pattern
 
 
-def prepare_legend(path, image, identity, options, profile_path, root):
+def prepare_legend(path, image, identity, options, profile_path, root, *, detect=None):
     samples = options.get('samples')
     if samples and profile_path:
         raise ValueError('یک راهنما انتخاب کنید؛ نمونه‌های روی تصویر یا فایل JSON.')
@@ -231,9 +231,13 @@ def prepare_legend(path, image, identity, options, profile_path, root):
         else:
             profile_path = matching_file(sorted((root / 'profiles').glob('*.json')), identity['image_sha256'], lambda d: d['source']['image_sha256'] if d.get('entries') else None)
             method = 'exact_scan_legend_profile'
-        if not profile_path:
+        if profile_path:
+            profile = read_json(profile_path)
+        elif detect:
+            profile = {'entries': detect(), 'source': identity, 'detected_swatches': True}
+            method = 'detected_legend_swatches'
+        else:
             return {'entries': [], 'source': identity}, 'unnamed_color_groups'
-        profile = read_json(profile_path)
     profile = checked_profile(profile, path)
     colors, _ = source_palette(image, profile['entries'])
     for e, c in zip(profile['entries'], colors):
@@ -251,7 +255,7 @@ def measure_faces(ids, lab):
 
 
 def assign_attributes(geology, entries, profile, context, method, face_colors=None, motifs=None,
-                      plain=None):
+                      plain=None, *, audit=None):
     by_id = {e['unit_id']: e for e in entries}
     by_key = {e['unit_key']: e for e in entries}
     observations = {}
@@ -324,6 +328,9 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
                   unit_key='contact_review', code_raw='REVIEW',
                   description_fa='نیازمند بازبینی', color_hex='#b0aca5', color_rgb=[176, 172, 165])
     needs_review = False
+    if audit:
+        (predictions, strength, margin), report = audit
+        report.update(strong_disagreements=0, tie_breaks=0)
     for i, uid in enumerate(geology.unit_id):
         votes = observations.get(i, set())
         best = best_units[i] if best_units is not None else uid
@@ -379,10 +386,26 @@ def assign_attributes(geology, entries, profile, context, method, face_colors=No
                             entry = by_id[other]
                             status = 'plain_fill'
         candidates = None
-        if status in ('conflicting_codes', 'poor_color_match', 'similar_swatches'):
+        if audit:
+            proposed = int(predictions[i])
+            if strength[i] >= .60 and margin[i] >= .30 and proposed != entry['unit_id']:
+                report['strong_disagreements'] += 1
+                # Preserve observed labels and distinctive motifs. Only choose
+                # between close candidates backed by the measured face color.
+                if (status == 'similar_swatches' and proposed in family
+                        and distances[proposed][i] <= min(8, distances[uid][i]+1.5)):
+                    entry = by_id[proposed]
+                    report['tie_breaks'] += 1
+                elif status == 'legend_match':
+                    status = 'model_disagreement'
+                family.add(proposed)
+        if status in ('conflicting_codes', 'poor_color_match', 'similar_swatches', 'model_disagreement'):
+            if audit:
+                family.add(entry['unit_id'])
+            else:
+                entry = review
+                needs_review = True
             candidates = ' / '.join(by_id[k].get('code_raw') or by_id[k]['unit_key'] for k in sorted(family))
-            entry = review
-            needs_review = True
         records.append({'unit_id': entry['unit_id'], 'FORMATION': entry.get('code_raw') or entry['unit_key'],
                         'description_en': entry.get('description_en'), 'description_fa': entry.get('description_fa'),
                         'color_hex': entry['color_hex'], 'review_status': status, 'candidates': candidates})
@@ -430,7 +453,7 @@ def read_work_grid(path, side):
     return rgb, valid, transform, crs
 
 
-def remove_annotation_ink(rgb, profile, context, transform):
+def remove_annotation_ink(rgb, profile, context, transform, *, audit=None):
     """Replace narrow strokes inside recognized word boxes with adjacent paper."""
     mask = np.zeros(rgb.shape[:2], np.uint8)
     if context is not None and profile.get('annotation_boxes'):
@@ -438,24 +461,35 @@ def remove_annotation_ink(rgb, profile, context, transform):
         for l, t, r, b in profile['annotation_boxes']:
             points = [inverse * context.pixel_to_world(x, y) for x, y in [(l,t), (r,t), (r,b), (l,b)]]
             cv2.fillConvexPoly(mask, np.rint(points).astype(np.int32), 1)
-    elif min(mask.shape) >= 300 and shutil.which('tesseract'):
+    if audit is not None:
+        from autogeoref.legend_audit import glyph_mask
+        glyphs, contrast = glyph_mask(rgb)
+    if (audit is not None or not mask.any()) and min(mask.shape) >= 300 and shutil.which('tesseract'):
         # Tesseract reads a local image stream and returns work-grid coordinates.
-        data = cv2.imencode('.png', cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))[1]
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+        data = cv2.imencode('.png', gray)[1]
         try:
             proc = subprocess.run(['tesseract', 'stdin', 'stdout', '-l', 'eng', '--psm', '11', 'tsv'],
                                   input=data.tobytes(), capture_output=True, timeout=90)
+            data = proc.stdout.decode(errors='replace')
         except (OSError, subprocess.TimeoutExpired):
-            return rgb
-        for row in csv.DictReader(io.StringIO(proc.stdout.decode(errors='replace')), delimiter='\t'):
+            data = ''
+        for row in csv.DictReader(io.StringIO(data), delimiter='\t', quoting=csv.QUOTE_NONE):
             if row['level'] == '5' and float(row['conf']) >= 70 and sum(ch.isalnum() for ch in row['text']) >= 2:
                 x, y, w, h = (int(row[k]) for k in ('left', 'top', 'width', 'height'))
-                mask[y:y+h, x:x+w] = 1
-    if not mask.any():
+                if audit is None or (h <= 72 and w <= 24*h):
+                    mask[y:y+h, x:x+w] = 1
+    if audit is None and not mask.any():
         return rgb
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     stroke = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, brush) > 24
-    return repair_overprint(rgb, stroke & (mask > 0), known_palette=bool(profile.get('entries')))
+    ink = stroke & (mask > 0)
+    if audit is not None:
+        ink |= glyphs
+        ink |= (contrast > 28) & (cv2.dilate(mask, np.ones((5, 5), np.uint8)) > 0)
+        audit['masked_stroke_pixels'] = int(ink.sum())
+    return repair_overprint(rgb, ink, known_palette=bool(profile.get('entries')))
 
 
 def color_fidelity(frame, rgb, valid, transform, entries):
@@ -523,7 +557,7 @@ def previews(folder, frame, rgb, transform, entries):
                   stream, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
-def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None, work_side=3400):
+def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None, work_side=3400, version=2):
     path, output = Path(path).resolve(), Path(output).resolve()
     options = options or {}
     if not 128 <= work_side <= 4096:
@@ -539,21 +573,38 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         with Image.open(path) as im:
             image = im.convert('RGB')
         context = prepare_reference(path, image, identity['image_sha256'], options, georef, root, folder)
-        profile, method = prepare_legend(path, image, identity, options, profile, root)
+        detect = None
+        report = None
+        if version == 3:
+            from autogeoref.legend_audit import adapt_fills, clear_fragments, learn_legend, score_interiors
+            from autogeoref.swatch_detection import detect_legend, legend_preview
+            cv2.setNumThreads(2)
+            print('بررسی نمونه‌های رنگی راهنما', flush=True)
+            detect = lambda: detect_legend(image, context)
+        profile, method = prepare_legend(path, image, identity, options, profile, root, detect=detect)
         rgb, valid, transform, crs = read_work_grid(folder / 'map_georeferenced.tif', work_side)
+        detected = version == 3 and profile.get('detected_swatches') is True
         if profile['entries']:
-            scale = 1.
             if context is not None:
                 corners = np.array([context.corners[k] for k in ('TL', 'TR', 'BR', 'BL')])
                 scale = rgb.shape[1] / np.linalg.norm(corners[1]-corners[0])
             else:
                 scale = rgb.shape[1] / image.width
+            calibrated = adapt_fills(rgb, valid, profile['entries']) if detected else 0
             measure_legend_textures(image, profile['entries'], scale)
-        paper = remove_annotation_ink(rgb, profile, context, transform)
+            if version == 3:
+                print(f'آموزش مدل محلی با {len(profile["entries"])} نمونهٔ راهنما', flush=True)
+                legend_preview(image, profile['entries'], folder / 'swatches.png')
+                model, report = learn_legend(image, profile['entries'], scale)
+                report['adjusted_fills'] = calibrated
+        paper = remove_annotation_ink(rgb, profile, context, transform, audit=report)
         textures = print_texture(paper) if any(e.get('distinctive_texture') for e in profile['entries']) else None
         del image
         print('ردیابی تماس‌ها و تطبیق رنگ داخل ناحیه‌ها', flush=True)
-        labels, entries, segmentation, lab = trace_units(paper, profile['entries'], None if valid.all() else valid, textures)
+        labels, entries, segmentation, lab = trace_units(
+            paper, profile['entries'], None if valid.all() else valid, textures, detected=detected)
+        if version == 3:
+            segmentation['contact_fragments_removed'] = clear_fragments(labels, lab)
         for e in entries:
             e['color_hex'] = '#%02x%02x%02x' % tuple(e['color_rgb'])
         frame, face_ids = vector_faces(labels, transform, crs, return_ids=True)
@@ -561,12 +612,20 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
         del lab
         motifs = texture_evidence(face_ids, textures, entries, faces=True) if textures is not None else {}
         plain = match_hollow_patterns(rgb, face_ids, entries, motifs)
-        frame = assign_attributes(frame, entries, profile, context, method, face_colors, motifs, plain)
+        audit = None
+        if version == 3:
+            print('ارزیابی رنگ و بافت با شبکهٔ عصبی و مدل راهنمای همین نقشه', flush=True)
+            audit = score_interiors(model, paper, face_ids, report), report
+        frame = assign_attributes(frame, entries, profile, context, method, face_colors, motifs, plain, audit=audit)
         frame = join_matching_faces(frame)
         del textures, face_ids, labels, paper
         display_entries = entries + profile['review_categories']
         expected_area = int(valid.sum()) * abs(transform.determinant)
         pending = frame.unit_id.isin([entry['unit_id'] for entry in profile['review_categories']])
+        if version == 3:
+            if not set(frame.unit_id).issubset(e['unit_id'] for e in entries):
+                raise ValueError('یک کلاس خارج از راهنما پیدا شد.')
+            pending = frame.candidates.notna()
         review_area = float(shapely.area(frame.geometry.array[pending]).sum())
         qa = {'source_sha256': identity['image_sha256'], 'legend_method': method, 'georeference': read_json(folder/'georeference.json').get('validation', 'embedded_geotiff'),
               'work_size': [rgb.shape[1], rgb.shape[0]], 'segmentation': segmentation, 'polygons': len(frame),
@@ -574,6 +633,9 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
               'color_fidelity': color_fidelity(frame, rgb, valid, transform, entries),
               'interior_rings': int(shapely.get_num_interior_rings(frame.geometry.array).sum()), 'unit_status': frame.review_status.value_counts().to_dict(),
               'accuracy_scope': 'Topology checked after GIS readback. Geological accuracy requires independent reference data.'}
+        if version == 3:
+            qa.update(legend_classes=len(entries), used_classes=int(frame.unit_id.nunique()),
+                      detected_swatches=detected, local_model=report)
         print('ذخیرهٔ شیپ‌فایل و بررسی دوبارهٔ هندسه‌ها', flush=True)
         result = export_gis({'geology': frame}, display_entries, [{'unit_id': e['unit_id'], 'color_hex': e['color_hex']} for e in display_entries], folder, qa)
         for key, file in [('gpkg', result['geopackage']), ('shapefile', result['shapefiles']['geology'])]:
@@ -610,7 +672,7 @@ def deliver(path, output, *, root=ROOT, options=None, profile=None, georef=None,
     return output / 'map.zip'
 
 
-if __name__ == '__main__':
+def main(version=2):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--map', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
@@ -622,6 +684,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         print(deliver(args.map, args.output, root=args.root, profile=args.profile, georef=args.georef,
-                      options=read_json(args.options) if args.options else {}, work_side=args.work_side), flush=True)
+                      options=read_json(args.options) if args.options else {}, work_side=args.work_side, version=version), flush=True)
     except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.exit(2, str(exc) + '\n')
+
+
+if __name__ == '__main__':
+    main()

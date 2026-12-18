@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add the V3 legend-constrained workflow with local neural weights, training script and per-sheet tree votes.
+- Detect printed swatches, suppress text fragments and keep uncertain polygons within the legend classes.
+- Add a macOS launcher, queued processing, an in-browser quality summary and editable detected legends.
+
 ## v0.2.0 · 2026-12-15
 
 - Added a web view that highlights polygons awaiting review.
